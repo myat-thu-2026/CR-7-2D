@@ -52,7 +52,7 @@ export const sqliteAdapter: DbAdapter = {
     if (!db.prepare('SELECT value FROM kv_store WHERE key = ?').get('formula')) {
       db.prepare('INSERT INTO kv_store (key, value) VALUES (?, ?)').run('formula', JSON.stringify(DEFAULT_FORMULA))
     }
-    await seedDatabase()
+    await seedDatabase(sqliteAdapter)
   },
 
   async getSettings() {

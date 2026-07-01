@@ -1,9 +1,9 @@
 import type { SetIndexData } from './types.js'
+import { fetchThaiStock2DDailyLive } from './thaiStock2d.js'
 
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
 
-const THAISTOCK2D_LIVE_URL = 'https://api.thaistock2d.com/live'
 const SET_JSON_URL =
   'https://www.set.or.th/api/set/index/info/list?type=INDEX&sort=sequence&order=asc&language=en'
 
@@ -31,50 +31,6 @@ function toSetIndex(value: number, change: number, updatedAt?: string): SetIndex
     changePercent: prior !== 0 ? Math.round((change / prior) * 10000) / 100 : 0,
     updatedAt: updatedAt ?? new Date().toISOString(),
   }
-}
-
-interface ThaiStock2DLive {
-  set?: string
-  value?: string
-  time?: string
-}
-
-interface ThaiStock2DResult {
-  set?: string
-  stock_datetime?: string
-}
-
-interface ThaiStock2DResponse {
-  live?: ThaiStock2DLive
-  result?: ThaiStock2DResult[]
-}
-
-async function fetchThaiStock2DLive(): Promise<SetIndexData | null> {
-  const res = await fetch(THAISTOCK2D_LIVE_URL, {
-    headers: { Accept: 'application/json', 'User-Agent': UA },
-    signal: AbortSignal.timeout(12_000),
-  })
-  if (!res.ok) return null
-
-  const data = (await res.json()) as ThaiStock2DResponse
-
-  const liveValue = parseMaybeNum(data.live?.set)
-  const resultRows = Array.isArray(data.result) ? data.result : []
-  const latestResult = resultRows[resultRows.length - 1]
-  const previousResult = resultRows[resultRows.length - 2]
-  const latestResultValue = parseMaybeNum(latestResult?.set)
-  const previousResultValue = parseMaybeNum(previousResult?.set)
-
-  const value = liveValue ?? latestResultValue
-  if (value == null || value <= 0) return null
-
-  const prior = previousResultValue ?? value
-  const change = value - prior
-  const updatedAt = data.live?.time && data.live.time !== '--'
-    ? data.live.time
-    : latestResult?.stock_datetime ?? new Date().toISOString()
-
-  return toSetIndex(value, change, updatedAt)
 }
 
 async function fetchSetOfficialJson(): Promise<SetIndexData | null> {
@@ -120,7 +76,13 @@ async function fetchSetOfficialHtml(): Promise<SetIndexData | null> {
 
 /** Free SET index — no API key. Used by Myanmar 2D apps worldwide. */
 export async function fetchSetIndexPublic(): Promise<SetIndexData> {
-  const sources = [fetchThaiStock2DLive, fetchSetOfficialJson, fetchSetOfficialHtml]
+  const sources = [
+    async function fetchThaiStock2DLiveIndex() {
+      return (await fetchThaiStock2DDailyLive()).setIndex
+    },
+    fetchSetOfficialJson,
+    fetchSetOfficialHtml,
+  ]
   const errors: string[] = []
 
   for (const source of sources) {

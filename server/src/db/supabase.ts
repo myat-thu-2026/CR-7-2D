@@ -27,7 +27,7 @@ export const supabaseAdapter: DbAdapter = {
     const { data: formulaRow } = await sb.from('kv_store').select('key').eq('key', 'formula').maybeSingle()
     if (!formulaRow) await setKv('formula', DEFAULT_FORMULA)
 
-    await seedDatabase()
+    await seedDatabase(supabaseAdapter)
   },
 
   getSettings: () => getKv('settings', DEFAULT_SETTINGS, mergeSettings),

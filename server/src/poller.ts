@@ -5,9 +5,10 @@ import {
   upsert3DResult,
 } from './db/index.js'
 import { apply2DFormula, apply3DFormula, getDrawDay, is3DDrawDay } from './formula.js'
-import { buildLivePayload, setCachedSetIndex } from './cache.js'
-import { fetchSetIndex, fmtDate, getCurrentSlot, isDrawWindow } from './setClient.js'
-import { fetchRecent2DForBootstrap } from './thaiStock2d.js'
+import { buildLivePayload, setCachedLive2D, setCachedSetIndex } from './cache.js'
+import { fetchSetIndex, fmtDate, getCurrentSlot, getSetMode, isDrawWindow } from './setClient.js'
+import { fetchRecent2DForBootstrap, fetchThaiStock2DDailyLive, type Importable2D } from './thaiStock2d.js'
+import type { SetIndexData } from './types.js'
 
 let pollTimer: ReturnType<typeof setInterval> | null = null
 let lastLockedSlot: string | null = null
@@ -34,11 +35,36 @@ async function bootstrapRecentHistoryIfEmpty(): Promise<void> {
   }
 }
 
+async function syncThaiStockDailyLive(): Promise<{
+  setIndex: SetIndexData
+  live2D: Importable2D | null
+  finalResults: Importable2D[]
+} | null> {
+  if (getSetMode() !== 'public') {
+    setCachedLive2D(null)
+    return null
+  }
+
+  try {
+    const daily = await fetchThaiStock2DDailyLive()
+    for (const row of daily.finalResults) {
+      await upsert2DResult(row)
+    }
+    setCachedLive2D(daily.live2D ? { id: 'live', ...daily.live2D } : null)
+    return daily
+  } catch (err) {
+    setCachedLive2D(null)
+    console.warn('[poller] Could not sync ThaiStock2D live data:', err)
+    return null
+  }
+}
+
 export async function pollOnce(): Promise<void> {
   try {
     await bootstrapRecentHistoryIfEmpty()
 
-    const setIndex = await fetchSetIndex()
+    const thaiStockLive = await syncThaiStockDailyLive()
+    const setIndex = thaiStockLive?.setIndex ?? await fetchSetIndex()
     setCachedSetIndex(setIndex)
 
     const now = new Date()
@@ -47,20 +73,30 @@ export async function pollOnce(): Promise<void> {
 
     if (slotInfo && slotKey !== lastLockedSlot && isDrawWindow(now)) {
       const formula = await getFormula()
-      const derived = apply2DFormula(setIndex, formula)
+      const authoritative2D =
+        thaiStockLive?.finalResults.find((row) => row.date === fmtDate(now) && row.slot === slotInfo.slot) ??
+        (thaiStockLive?.live2D?.date === fmtDate(now) && thaiStockLive.live2D.slot === slotInfo.slot
+          ? thaiStockLive.live2D
+          : null)
 
-      await upsert2DResult({
-        date: fmtDate(now),
-        session: slotInfo.session,
-        slot: slotInfo.slot,
-        number: derived.number,
-        set: derived.set,
-        value: derived.value,
-        setIndex: setIndex.value,
-      })
+      if (authoritative2D) {
+        await upsert2DResult(authoritative2D)
+      } else {
+        const derived = apply2DFormula(setIndex, formula)
+
+        await upsert2DResult({
+          date: fmtDate(now),
+          session: slotInfo.session,
+          slot: slotInfo.slot,
+          number: derived.number,
+          set: derived.set,
+          value: derived.value,
+          setIndex: setIndex.value,
+        })
+      }
 
       lastLockedSlot = slotKey
-      console.log(`[poller] Locked 2D ${derived.number} for ${slotInfo.slot}`)
+      console.log(`[poller] Locked 2D ${authoritative2D?.number ?? 'formula'} for ${slotInfo.slot}`)
 
       if (is3DDrawDay(now) && (slotInfo.slot === '12:01' || slotInfo.slot === '16:30')) {
         const number3d = apply3DFormula(setIndex, formula)

@@ -3,13 +3,29 @@ import { sqliteAdapter } from './sqlite.js'
 import { supabaseAdapter } from './supabase.js'
 import type { DbAdapter } from './shared.js'
 
-const adapter: DbAdapter = isSupabaseEnabled() ? supabaseAdapter : sqliteAdapter
+let provider: 'supabase' | 'sqlite' = isSupabaseEnabled() ? 'supabase' : 'sqlite'
+let adapter: DbAdapter = provider === 'supabase' ? supabaseAdapter : sqliteAdapter
 
 export function getDbProvider(): 'supabase' | 'sqlite' {
-  return isSupabaseEnabled() ? 'supabase' : 'sqlite'
+  return provider
 }
 
-export const initDb = () => adapter.initDb()
+export async function initDb() {
+  try {
+    await adapter.initDb()
+  } catch (err) {
+    if (provider !== 'supabase' || process.env.NODE_ENV === 'production') {
+      throw err
+    }
+
+    console.warn('[server] Supabase unavailable; falling back to local SQLite for development.')
+    console.warn(`[server] Supabase error: ${err instanceof Error ? err.message : String(err)}`)
+    provider = 'sqlite'
+    adapter = sqliteAdapter
+    await adapter.initDb()
+  }
+}
+
 export const getSettings = () => adapter.getSettings()
 export const saveSettings = (s: Parameters<DbAdapter['saveSettings']>[0]) => adapter.saveSettings(s)
 export const getFormula = () => adapter.getFormula()

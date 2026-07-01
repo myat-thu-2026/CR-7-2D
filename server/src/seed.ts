@@ -2,6 +2,7 @@ import { getSetMode } from './setClient.js'
 import { isSupabaseEnabled } from './supabase/client.js'
 import { sqliteAdapter } from './db/sqlite.js'
 import { supabaseAdapter } from './db/supabase.js'
+import type { DbAdapter } from './db/shared.js'
 
 export function shouldSeedMockData(): boolean {
   if (process.env.SEED_DATA === 'mock') return true
@@ -48,8 +49,8 @@ const MOCK_HOLIDAYS = [
   { date: '2026-12-25', name: 'Christmas Day', nameMm: 'ခရစ္စမတ်နေ့' },
 ]
 
-export async function seedDatabase(): Promise<void> {
-  const db = isSupabaseEnabled() ? supabaseAdapter : sqliteAdapter
+export async function seedDatabase(adapter?: DbAdapter): Promise<void> {
+  const db = adapter ?? (isSupabaseEnabled() ? supabaseAdapter : sqliteAdapter)
 
   for (const h of MOCK_HOLIDAYS) await db.upsertHoliday(h)
 

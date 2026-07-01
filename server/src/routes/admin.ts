@@ -12,7 +12,6 @@ import { buildLivePayload, invalidateCache } from '../cache.js'
 import { pollOnce } from '../poller.js'
 import { handleDeleteUpload, handleUpload, removeOldFiles, uploadMiddleware, getUploadDir } from '../uploads.js'
 import type { UploadKind } from '../uploads.js'
-import { isSupabaseEnabled } from '../supabase/client.js'
 import type { FormulaConfig, Result2D, Result3D, SiteSettings } from '../types.js'
 import { getDbProvider } from '../db/index.js'
 import { getSetMode } from '../setClient.js'
@@ -43,7 +42,7 @@ adminRouter.put('/settings', async (req, res) => {
 adminRouter.post(
   '/upload/:kind',
   (req, _res, next) => {
-    if (!isSupabaseEnabled()) {
+    if (getDbProvider() !== 'supabase') {
       removeOldFiles(getUploadDir(), req.params.kind as UploadKind)
     }
     next()

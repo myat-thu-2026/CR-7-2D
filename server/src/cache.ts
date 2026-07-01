@@ -12,6 +12,7 @@ import { apply2DFormula } from './formula.js'
 import { fmtDate, getLiveStatus, getPreviewSlot } from './setClient.js'
 
 let cachedSetIndex: SetIndexData | null = null
+let cachedLive2D: Result2D | null = null
 let cachedLive: LivePayload | null = null
 let cacheUpdatedAt = 0
 
@@ -21,6 +22,10 @@ export function getCachedSetIndex(): SetIndexData | null {
 
 export function setCachedSetIndex(data: SetIndexData): void {
   cachedSetIndex = data
+}
+
+export function setCachedLive2D(data: Result2D | null): void {
+  cachedLive2D = data
 }
 
 export async function buildLivePayload(): Promise<LivePayload> {
@@ -65,6 +70,7 @@ async function buildLivePreview2D(setIndex: SetIndexData): Promise<Result2D | nu
   const todayResults = await get2DByDate(today)
   const locked = todayResults.find((r) => r.slot === slotInfo.slot)
   if (locked) return locked
+  if (cachedLive2D?.date === today && cachedLive2D.slot === slotInfo.slot) return cachedLive2D
 
   const formula = await getFormula()
   const derived = apply2DFormula(setIndex, formula)

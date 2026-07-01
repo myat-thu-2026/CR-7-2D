@@ -10,7 +10,6 @@ import { buildLivePayload } from './cache.js'
 import { setupStaticFrontend } from './static.js'
 import { setupUploads } from './uploads.js'
 import { rateLimit } from './middleware/rateLimit.js'
-import { isSupabaseEnabled } from './supabase/client.js'
 import { getSetMode } from './setClient.js'
 
 const PORT = Number(process.env.PORT ?? 3001)
@@ -79,8 +78,9 @@ async function bootstrap() {
   })
 
   const server = app.listen(PORT, HOST, () => {
+    const dbProvider = getDbProvider()
     console.log(`[server] http://${HOST}:${PORT}`)
-    console.log(`[server] DB=${getDbProvider()}${isSupabaseEnabled() ? ' (Supabase)' : ' (SQLite local)'}`)
+    console.log(`[server] DB=${dbProvider}${dbProvider === 'supabase' ? ' (Supabase)' : ' (SQLite local)'}`)
     console.log(`[server] SET_MODE=${getSetMode()}`)
     console.log(`[server] Timezone: Asia/Yangon (MMT)`)
   })

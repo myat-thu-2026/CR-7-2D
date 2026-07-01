@@ -4,9 +4,9 @@ import multer from 'multer'
 import type { Express, Request, Response } from 'express'
 import express from 'express'
 import sharp from 'sharp'
-import { getSettings, saveSettings } from './db/index.js'
+import { getDbProvider, getSettings, saveSettings } from './db/index.js'
 import { invalidateCache, buildLivePayload } from './cache.js'
-import { isSupabaseEnabled, getSupabase, getStoragePublicUrl, STORAGE_BUCKET } from './supabase/client.js'
+import { getSupabase, getStoragePublicUrl, STORAGE_BUCKET } from './supabase/client.js'
 import type { SiteSettings } from './types.js'
 
 export type UploadKind = 'logo' | 'loading' | 'background'
@@ -60,7 +60,7 @@ export const uploadMiddleware = multer({
 })
 
 export function setupUploads(app: Express): void {
-  if (isSupabaseEnabled()) {
+  if (getDbProvider() === 'supabase') {
     console.log(`[uploads] Using Supabase Storage bucket: ${STORAGE_BUCKET}`)
     return
   }
@@ -132,7 +132,7 @@ export async function handleUpload(req: Request, res: Response): Promise<void> {
   const outputFilename = `${kind}.webp`
   let url: string
 
-  if (isSupabaseEnabled()) {
+  if (getDbProvider() === 'supabase') {
     url = await uploadToSupabase(kind, compressed, outputMime)
   } else {
     const dir = getUploadDir()
@@ -155,7 +155,7 @@ export async function handleDeleteUpload(req: Request, res: Response): Promise<v
     return
   }
 
-  if (isSupabaseEnabled()) {
+  if (getDbProvider() === 'supabase') {
     const sb = getSupabase()
     const { data } = await sb.storage.from(STORAGE_BUCKET).list('', { search: kind })
     if (data?.length) {
