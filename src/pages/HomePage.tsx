@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { fetch2DResults, fetch3DResults } from '../api/client'
+import Hourly2DBoard from '../components/Hourly2DBoard'
 import Live2DBoard from '../components/Live2DBoard'
 import { Result3DCard } from '../components/NumberDisplay'
 import { useSettings } from '../context/SettingsContext'
+import { useHourly2D } from '../hooks/useHourly2D'
 import { useLive2D } from '../hooks/useLive2D'
 import type { SiteSettings } from '../types/api'
 import type { Result2D, Result3D } from '../types/lottery'
@@ -10,6 +12,7 @@ import { formatDate, slotLabel } from '../utils/format'
 
 export default function HomePage() {
   const { data: live, loading, error } = useLive2D()
+  const { results: hourlyResults, error: hourlyError } = useHourly2D(live?.date)
   const settings = useSettings()
   const [history2D, setHistory2D] = useState<Result2D[]>([])
   const [history3D, setHistory3D] = useState<Result3D[]>([])
@@ -37,6 +40,10 @@ export default function HomePage() {
             </p>
           )}
           <Live2DBoard data={live} />
+          <Hourly2DBoard date={live.date} results={hourlyResults} live={live} />
+          {hourlyError && (
+            <p className="rounded-lg bg-brand-red/10 px-3 py-2 text-xs text-brand-red">{hourlyError}</p>
+          )}
         </>
       )}
 
