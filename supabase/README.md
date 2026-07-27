@@ -1,46 +1,17 @@
 # Supabase setup
 
-Run once after creating your project at [supabase.com](https://supabase.com).
+1. Create a Supabase project.
+2. Open **SQL Editor**, paste `schema.sql`, and run it.
+3. Open **Authentication > Providers > Email** and enable email/password authentication. Disable email confirmation for the simplest local setup.
+4. Copy the project URL and anon/publishable key into the root `.env`:
 
-## 1. Database tables
+   ```env
+   VITE_SUPABASE_URL=https://your-project.supabase.co
+   VITE_SUPABASE_ANON_KEY=your-anon-or-publishable-key
+   ```
 
-**SQL Editor** → paste and run [`schema.sql`](./schema.sql)
+The SQL migration creates the tables, public read policies, admin-only write policies, settings seed, first-admin bootstrap functions, and public `assets` storage bucket.
 
-## 2. Storage bucket
+Open `/admin` and create the first administrator. The database permits exactly one initial claim; later accounts are denied unless an existing administrator is deliberately added to `admin_users`.
 
-**Storage → New bucket**
-
-| Setting | Value |
-|---------|-------|
-| Name | `assets` |
-| Public | ✅ Yes |
-
-## 3. Connect locally
-
-Add to `server/.env`:
-
-```env
-SUPABASE_URL=https://YOUR_PROJECT.supabase.co
-SUPABASE_SERVICE_ROLE_KEY=eyJ...   # Project Settings → API → service_role
-SUPABASE_STORAGE_BUCKET=assets
-SET_MODE=public
-SEED_DATA=none
-```
-
-Restart:
-
-```bash
-npm run dev:all
-```
-
-Server log should show: `DB=supabase (Supabase)`
-
-## 4. Deploy (free)
-
-See [DEPLOY-SUPABASE.md](../DEPLOY-SUPABASE.md) for Render + Vercel.
-
-## 5. Later: VPS runs API, Supabase stays as DB
-
-Keep `SUPABASE_URL` + keys on VPS → poller always on, no Render cold start.
-
-When ready to drop Supabase billing, remove Supabase env vars → SQLite on VPS automatically.
+Do not put the service-role key in this Vite application.

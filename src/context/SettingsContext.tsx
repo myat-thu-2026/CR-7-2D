@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { fetchSettings } from '../api/client'
+import { supabase } from '../lib/supabase'
 import type { SiteSettings } from '../types/api'
 
 const DEFAULT: SiteSettings = {
@@ -14,6 +15,11 @@ const DEFAULT: SiteSettings = {
   loadingBannerUrl: '',
   backgroundImageUrl: '',
   backgroundOverlay: 65,
+  contactPhone: '',
+  contactEmail: '',
+  contactTelegram: '',
+  contactFacebook: '',
+  contactViber: '',
 }
 
 interface SettingsContextValue {
@@ -46,6 +52,23 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     refreshSettings()
   }, [refreshSettings])
+
+  useEffect(() => {
+    const channel = supabase
+      .channel('public-site-settings')
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'kv_store', filter: 'key=eq.settings' },
+        (payload) => {
+          const value = (payload.new as { value?: Partial<SiteSettings> }).value
+          if (value) setSettings((current) => ({ ...current, ...value }))
+        },
+      )
+      .subscribe()
+    return () => {
+      void supabase.removeChannel(channel)
+    }
+  }, [])
 
   useEffect(() => {
     const root = document.documentElement

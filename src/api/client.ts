@@ -1,108 +1,181 @@
-import type { FormulaConfig, LivePayload, SiteSettings, CalendarStats } from '../types/api'
+import type { LivePayload, SiteSettings, CalendarStats, UploadKind } from '../types/api'
 import type { Holiday, Result2D, Result3D } from '../types/lottery'
+import { requireSupabaseConfig, supabase } from '../lib/supabase'
 
-/** Image paths — local /uploads/... or full Supabase Storage URL */
+const DEFAULT_SETTINGS: SiteSettings = {
+  appName: 'MM 2D3D Live',
+  appSubtitle: 'Myanmar Lottery Results',
+  primaryColor: '#fbbf24',
+  backgroundColor: '#0f172a',
+  cardColor: '#1e293b',
+  accentColor: '#fbbf24',
+  announcement: '',
+  logoUrl: '',
+  loadingBannerUrl: '',
+  backgroundImageUrl: '',
+  backgroundOverlay: 65,
+  contactPhone: '',
+  contactEmail: '',
+  contactTelegram: '',
+  contactFacebook: '',
+  contactViber: '',
+}
+
 export function mediaUrl(path: string): string {
-  if (!path) return ''
-  if (path.startsWith('http')) return path
   return path
 }
 
-const BASE = import.meta.env.VITE_API_URL ?? '/api'
-
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const headers = new Headers(init?.headers)
-  if (init?.body && !(init.body instanceof FormData) && !headers.has('Content-Type')) {
-    headers.set('Content-Type', 'application/json')
+function rowTo2D(row: Record<string, unknown>): Result2D {
+  return {
+    id: String(row.id),
+    date: String(row.date),
+    session: row.session as Result2D['session'],
+    slot: row.slot as Result2D['slot'],
+    number: String(row.number),
+    set: Number(row.set_val),
+    value: Number(row.value_val),
+    setIndex: Number(row.set_index),
   }
+}
 
-  const res = await fetch(`${BASE}${path}`, { ...init, headers })
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ error: res.statusText }))
-    throw new Error(err.error ?? `API error ${res.status}`)
+function rowTo3D(row: Record<string, unknown>): Result3D {
+  return {
+    id: String(row.id),
+    date: String(row.date),
+    number: String(row.number),
+    drawDay: Number(row.draw_day),
   }
-  return res.json() as Promise<T>
 }
 
-export function fetchLive(): Promise<LivePayload> {
-  return request('/live')
+function throwIfError(error: { code?: string; message: string } | null): void {
+  if (!error) return
+  if (error.code === 'PGRST205' || error.message.includes('schema cache')) {
+    throw new Error('Supabase database is not initialized. Run supabase/schema.sql in the Supabase SQL Editor, then reload the app.')
+  }
+  throw new Error(error.message)
 }
 
-export function fetch2DResults(limit = 50): Promise<Result2D[]> {
-  return request(`/2d?limit=${limit}`)
+export async function fetch2DResults(limit = 50): Promise<Result2D[]> {
+  requireSupabaseConfig()
+  const { data, error } = await supabase
+    .from('results_2d')
+    .select('*')
+    .order('date', { ascending: false })
+    .order('slot', { ascending: false })
+    .limit(limit)
+  throwIfError(error)
+  return (data ?? []).map((row) => rowTo2D(row))
 }
 
-export function fetch2DByDate(date: string): Promise<Result2D[]> {
-  return request(`/2d?date=${date}`)
+export async function fetch2DByDate(date: string): Promise<Result2D[]> {
+  requireSupabaseConfig()
+  const { data, error } = await supabase
+    .from('results_2d')
+    .select('*')
+    .eq('date', date)
+    .order('slot', { ascending: true })
+  throwIfError(error)
+  return (data ?? []).map((row) => rowTo2D(row))
 }
 
-export function fetch3DResults(limit = 50): Promise<Result3D[]> {
-  return request(`/3d?limit=${limit}`)
+export async function fetch3DResults(limit = 50): Promise<Result3D[]> {
+  requireSupabaseConfig()
+  const { data, error } = await supabase
+    .from('results_3d')
+    .select('*')
+    .order('date', { ascending: false })
+    .limit(limit)
+  throwIfError(error)
+  return (data ?? []).map((row) => rowTo3D(row))
 }
 
-export function fetchCalendarDates(): Promise<string[]> {
-  return request('/calendar/dates')
+export async function fetchCalendarDates(): Promise<string[]> {
+  const results = await fetch2DResults(1_000)
+  return [...new Set(results.map((result) => result.date))]
 }
 
-export function fetchCalendarStats(): Promise<CalendarStats> {
-  return request('/calendar/stats')
+export async function fetchCalendarStats(): Promise<CalendarStats> {
+  const results = await fetch2DResults(1_000)
+  const dates = [...new Set(results.map((result) => result.date))]
+  return {
+    totalDraws: results.length,
+    totalDays: dates.length,
+    latestDate: dates[0] ?? null,
+  }
 }
 
-export function fetchSettings(): Promise<SiteSettings> {
-  return request('/settings')
+export async function fetchSettings(): Promise<SiteSettings> {
+  requireSupabaseConfig()
+  const { data, error } = await supabase
+    .from('kv_store')
+    .select('value')
+    .eq('key', 'settings')
+    .maybeSingle()
+  throwIfError(error)
+  return { ...DEFAULT_SETTINGS, ...(data?.value as Partial<SiteSettings> | undefined) }
 }
 
-export function fetchHolidays(): Promise<Holiday[]> {
-  return request('/holidays')
+export async function fetchHolidays(): Promise<Holiday[]> {
+  requireSupabaseConfig()
+  const { data, error } = await supabase
+    .from('holidays')
+    .select('date, name, name_mm')
+    .order('date', { ascending: true })
+  throwIfError(error)
+  return (data ?? []).map((row) => ({
+    date: row.date,
+    name: row.name,
+    nameMm: row.name_mm,
+  }))
 }
 
-export function adminRequest<T>(path: string, token: string, init?: RequestInit): Promise<T> {
-  return request(`/admin${path}`, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      ...init?.headers,
+export async function fetchLive(): Promise<LivePayload> {
+  const [results2D, results3D, settings] = await Promise.all([
+    fetch2DResults(2),
+    fetch3DResults(1),
+    fetchSettings(),
+  ])
+  const latest = results2D[0] ?? null
+  return {
+    setIndex: {
+      value: latest?.setIndex ?? 0,
+      change: 0,
+      changePercent: 0,
+      updatedAt: new Date().toISOString(),
     },
+    latest2D: latest,
+    previous2D: results2D[1] ?? null,
+    latest3D: results3D[0] ?? null,
+    liveStatus: {
+      isLive: false,
+      session: null,
+      nextSlot: null,
+      nextDrawAt: null,
+      message: 'Latest result',
+      messageMm: 'နောက်ဆုံးရလဒ်',
+    },
+    settings,
+    updatedAt: new Date().toISOString(),
+  }
+}
+
+export async function saveSettings(settings: SiteSettings): Promise<SiteSettings> {
+  requireSupabaseConfig()
+  const { error } = await supabase
+    .from('kv_store')
+    .upsert({ key: 'settings', value: settings, updated_at: new Date().toISOString() })
+  throwIfError(error)
+  return settings
+}
+
+export async function uploadImage(kind: UploadKind, file: File): Promise<string> {
+  requireSupabaseConfig()
+  const extension = file.name.split('.').pop()?.toLowerCase() || 'bin'
+  const path = `${kind}/${crypto.randomUUID()}.${extension}`
+  const { error } = await supabase.storage.from('assets').upload(path, file, {
+    cacheControl: '3600',
+    upsert: false,
   })
-}
-
-export function adminGetSettings(token: string): Promise<SiteSettings> {
-  return adminRequest('/settings', token)
-}
-
-export function adminSaveSettings(token: string, settings: SiteSettings): Promise<SiteSettings> {
-  return adminRequest('/settings', token, { method: 'PUT', body: JSON.stringify(settings) })
-}
-
-export function adminGetFormula(token: string): Promise<FormulaConfig> {
-  return adminRequest('/formula', token)
-}
-
-export function adminSaveFormula(token: string, formula: FormulaConfig): Promise<FormulaConfig> {
-  return adminRequest('/formula', token, { method: 'PUT', body: JSON.stringify(formula) })
-}
-
-export function adminPollNow(token: string): Promise<LivePayload> {
-  return adminRequest('/poll-now', token, { method: 'POST' })
-}
-
-export function adminHealth(token: string): Promise<{ ok: boolean }> {
-  return adminRequest('/health', token)
-}
-
-export function adminUploadImage(
-  token: string,
-  kind: import('../types/api').UploadKind,
-  file: File,
-): Promise<{ url: string; settings: SiteSettings }> {
-  const form = new FormData()
-  form.append('file', file)
-  return adminRequest(`/upload/${kind}`, token, { method: 'POST', body: form })
-}
-
-export function adminDeleteImage(
-  token: string,
-  kind: import('../types/api').UploadKind,
-): Promise<{ settings: SiteSettings }> {
-  return adminRequest(`/upload/${kind}`, token, { method: 'DELETE' })
+  throwIfError(error)
+  return supabase.storage.from('assets').getPublicUrl(path).data.publicUrl
 }

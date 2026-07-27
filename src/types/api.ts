@@ -10,6 +10,11 @@ export interface SiteSettings {
   loadingBannerUrl: string
   backgroundImageUrl: string
   backgroundOverlay: number
+  contactPhone: string
+  contactEmail: string
+  contactTelegram: string
+  contactFacebook: string
+  contactViber: string
 }
 
 export type UploadKind = 'logo' | 'loading' | 'background'

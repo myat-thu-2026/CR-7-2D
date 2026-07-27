@@ -1,400 +1,415 @@
-import { useEffect, useState } from 'react'
-import {
-  adminDeleteImage,
-  adminGetFormula,
-  adminGetSettings,
-  adminPollNow,
-  adminSaveFormula,
-  adminSaveSettings,
-  adminUploadImage,
-} from '../api/client'
-import ImageUploadField from '../components/ImageUploadField'
-import type { FormulaConfig, SiteSettings, UploadKind } from '../types/api'
+import { useEffect, useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from 'react'
+import type { Session } from '@supabase/supabase-js'
+import { fetchSettings, saveSettings, uploadImage } from '../api/client'
+import { useSettingsContext } from '../context/SettingsContext'
+import { isSupabaseConfigured, supabase } from '../lib/supabase'
+import type { SiteSettings, UploadKind } from '../types/api'
 
-const TOKEN_KEY = 'mm2d3d_admin_token'
-
-const FORMULA_2D_OPTIONS = [
-  { value: 'change_last_two', label: 'Change last 2 digits (common)' },
-  { value: 'index_decimal_two', label: 'Index decimal part (e.g. 1284.56 → 56)' },
-  { value: 'index_whole_last_two', label: 'Whole number last 2 digits' },
-]
-
-const FORMULA_3D_OPTIONS = [
-  { value: 'index_three_digits', label: 'Last 3 digits of index' },
-  { value: 'change_three_digits', label: 'Last 3 digits of change' },
-]
+type Section = 'branding' | 'images' | 'contact'
 
 export default function AdminPage() {
-  const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY) ?? '')
-  const [loggedIn, setLoggedIn] = useState(false)
-  const [checkingSavedToken, setCheckingSavedToken] = useState(() => Boolean(localStorage.getItem(TOKEN_KEY)?.trim()))
-  const [settings, setSettings] = useState<SiteSettings | null>(null)
-  const [formula, setFormula] = useState<FormulaConfig | null>(null)
-  const [message, setMessage] = useState('')
-  const [error, setError] = useState('')
-  const [uploading, setUploading] = useState<UploadKind | null>(null)
-  const [showToken, setShowToken] = useState(false)
-
-  async function loginWithToken(rawToken: string, silent = false) {
-    if (!silent) setError('')
-    const trimmed = rawToken.trim()
-    if (!trimmed) {
-      if (!silent) setError('Enter your admin token')
-      setCheckingSavedToken(false)
-      return
-    }
-
-    const base = import.meta.env.VITE_API_URL ?? '/api'
-
-    try {
-      const healthRes = await fetch(`${base}/admin/health`, {
-        headers: { Authorization: `Bearer ${trimmed}` },
-      })
-
-      if (healthRes.status === 401) {
-        localStorage.removeItem(TOKEN_KEY)
-        if (!silent) setError('Wrong token — must match ADMIN_TOKEN in server/.env exactly')
-        setLoggedIn(false)
-        setCheckingSavedToken(false)
-        return
-      }
-      if (healthRes.status === 503) {
-        if (!silent) setError('Set ADMIN_TOKEN in server/.env, then restart the server')
-        setLoggedIn(false)
-        setCheckingSavedToken(false)
-        return
-      }
-      if (!healthRes.ok) {
-        if (!silent) setError(`Backend error (${healthRes.status}). Run: npm run dev:all`)
-        setLoggedIn(false)
-        setCheckingSavedToken(false)
-        return
-      }
-
-      localStorage.setItem(TOKEN_KEY, trimmed)
-      setToken(trimmed)
-      const [s, f] = await Promise.all([
-        adminGetSettings(trimmed),
-        adminGetFormula(trimmed),
-      ])
-      setSettings(s)
-      setFormula(f)
-      setLoggedIn(true)
-      if (!silent) setMessage('Connected to admin API')
-    } catch {
-      if (!silent) setError('Backend not running — open terminal and run: npm run dev:all')
-      setLoggedIn(false)
-    } finally {
-      setCheckingSavedToken(false)
-    }
-  }
-
-  async function login() {
-    await loginWithToken(token, false)
-  }
-
-  async function saveSettings() {
-    if (!token || !settings) return
-    setMessage('')
-    try {
-      const saved = await adminSaveSettings(token, settings)
-      setSettings(saved)
-      setMessage('Site settings saved')
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Save failed')
-    }
-  }
-
-  async function saveFormula() {
-    if (!token || !formula) return
-    setMessage('')
-    try {
-      const saved = await adminSaveFormula(token, formula)
-      setFormula(saved)
-      setMessage('Formula saved')
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Save failed')
-    }
-  }
-
-  async function handleUpload(kind: UploadKind, file: File) {
-    if (!token) return
-    setUploading(kind)
-    setError('')
-    try {
-      const { settings: saved } = await adminUploadImage(token, kind, file)
-      setSettings(saved)
-      setMessage(`${kind} image uploaded`)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Upload failed')
-    } finally {
-      setUploading(null)
-    }
-  }
-
-  async function handleRemoveImage(kind: UploadKind) {
-    if (!token) return
-    setUploading(kind)
-    setError('')
-    try {
-      const { settings: saved } = await adminDeleteImage(token, kind)
-      setSettings(saved)
-      setMessage(`${kind} image removed`)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Remove failed')
-    } finally {
-      setUploading(null)
-    }
-  }
-
-  async function triggerPoll() {
-    if (!token) return
-    try {
-      await adminPollNow(token)
-      setMessage('Polled SET and refreshed cache')
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Poll failed')
-    }
-  }
-
-  function logout() {
-    localStorage.removeItem(TOKEN_KEY)
-    setLoggedIn(false)
-    setToken('')
-    setSettings(null)
-    setFormula(null)
-    setMessage('')
-    setError('')
-    setShowToken(false)
-    setCheckingSavedToken(false)
-  }
+  const [session, setSession] = useState<Session | null>(null)
+  const [checkingAuth, setCheckingAuth] = useState(true)
+  const [authorized, setAuthorized] = useState<boolean | null>(null)
+  const [authError, setAuthError] = useState('')
 
   useEffect(() => {
-    const saved = localStorage.getItem(TOKEN_KEY)?.trim()
-    if (!saved) {
-      setCheckingSavedToken(false)
-      return
-    }
-    setToken(saved)
-    void loginWithToken(saved, true)
+    void supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session)
+      setCheckingAuth(false)
+    })
+    const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession)
+      setCheckingAuth(false)
+    })
+    return () => data.subscription.unsubscribe()
   }, [])
 
-  if (!loggedIn) {
-    if (checkingSavedToken) {
-      return (
-        <div className="mx-auto max-w-md space-y-4 py-8">
-          <h1 className="text-xl font-bold text-white">Admin Login</h1>
-          <p className="text-sm text-slate-400">Restoring your saved session...</p>
-        </div>
-      )
+  useEffect(() => {
+    if (!session) {
+      setAuthorized(null)
+      return
     }
-    return (
-      <div className="mx-auto max-w-md space-y-4 py-8">
-        <h1 className="text-xl font-bold text-white">Admin Login</h1>
-        <p className="text-sm text-slate-400">
-          Enter the <code className="text-slate-300">ADMIN_TOKEN</code> from server/.env
-        </p>
-        <div className="relative">
-          <input
-            type={showToken ? 'text' : 'password'}
-            value={token}
-            onChange={(e) => setToken(e.target.value)}
-            placeholder="Admin token"
-            className="w-full rounded-xl bg-surface-card py-3 pl-4 pr-12 text-sm text-white ring-1 ring-slate-600 focus:outline-none focus:ring-brand-gold"
-          />
-          <button
-            type="button"
-            onClick={() => setShowToken((v) => !v)}
-            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-2 text-slate-400 hover:bg-surface-elevated hover:text-slate-200"
-            aria-label={showToken ? 'Hide token' : 'Show token'}
-          >
-            {showToken ? <EyeIcon /> : <EyeOffIcon />}
-          </button>
-        </div>
-        {error && <p className="text-sm text-brand-red">{error}</p>}
-        <button
-          type="button"
-          onClick={login}
-          className="w-full rounded-xl bg-brand-gold py-3 text-sm font-semibold text-surface"
-        >
-          Login
-        </button>
-      </div>
-    )
+    let active = true
+    setAuthorized(null)
+    setAuthError('')
+    void supabase.rpc('claim_first_admin').then(({ data, error }) => {
+      if (!active) return
+      if (error) {
+        setAuthError(error.message.includes('claim_first_admin')
+          ? 'Run the latest supabase/schema.sql migration, then reload this page.'
+          : error.message)
+        setAuthorized(false)
+      } else {
+        setAuthorized(Boolean(data))
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [session])
+
+  if (!isSupabaseConfigured) return <SetupRequired />
+  if (checkingAuth) return <Status text="Checking your session…" />
+  if (!session) return <Login />
+  if (authorized === null) return <Status text="Verifying admin access…" />
+  if (!authorized) return <AccessDenied error={authError} />
+  return <SiteDashboard email={session.user.email ?? 'Admin'} />
+}
+
+function Login() {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [checkingSetup, setCheckingSetup] = useState(true)
+  const [canSetup, setCanSetup] = useState(false)
+  const [mode, setMode] = useState<'login' | 'setup'>('login')
+
+  useEffect(() => {
+    void supabase.rpc('has_admin').then(({ data, error: setupError }) => {
+      if (setupError) {
+        setError('Run the latest supabase/schema.sql migration, then reload this page.')
+      } else {
+        const firstSetup = !data
+        setCanSetup(firstSetup)
+        setMode(firstSetup ? 'setup' : 'login')
+      }
+      setCheckingSetup(false)
+    })
+  }, [])
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    setSubmitting(true)
+    setError('')
+    setMessage('')
+    if (mode === 'setup') {
+      const { data, error: signUpError } = await supabase.auth.signUp({ email, password })
+      if (signUpError) setError(signUpError.message)
+      else if (!data.session) {
+        setMessage('Confirm the account from your email, then return and sign in.')
+        setMode('login')
+      }
+    } else {
+      const { error: signInError } = await supabase.auth.signInWithPassword({ email, password })
+      if (signInError) setError(signInError.message)
+    }
+    setSubmitting(false)
   }
 
-  if (!settings || !formula) return null
+  if (checkingSetup) return <Status text="Checking admin setup…" />
 
   return (
-    <div className="mx-auto max-w-lg space-y-6 pb-8">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold text-white">Admin Panel</h1>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={triggerPoll}
-            className="rounded-lg bg-surface-elevated px-3 py-1.5 text-xs text-slate-300 ring-1 ring-slate-600"
-          >
-            Poll SET now
+    <div className="mx-auto flex min-h-[calc(100dvh-5rem)] w-full max-w-4xl items-center py-4 sm:py-8">
+      <div className="grid w-full overflow-hidden rounded-2xl bg-surface-card shadow-2xl ring-1 ring-slate-700 md:grid-cols-[0.9fr_1.1fr]">
+        <aside className="hidden flex-col justify-between border-r border-slate-700 bg-gradient-to-br from-slate-800 to-slate-900 p-8 md:flex lg:p-10">
+          <div>
+            <LogoMark />
+            <h2 className="mt-6 text-3xl font-black leading-tight text-white">Site control center</h2>
+            <p className="mt-3 text-sm leading-6 text-slate-400">
+              Manage your public branding, images, announcements, colors, and contact details.
+            </p>
+          </div>
+          <div className="space-y-3">
+            <Feature text="Live results stay API-controlled" />
+            <Feature text="Admin-only site customization" />
+            <Feature text="Responsive on every device" />
+          </div>
+        </aside>
+
+        <form onSubmit={submit} className="space-y-5 p-5 sm:p-8 lg:p-10">
+          <div>
+            <div className="mb-4 md:hidden"><LogoMark /></div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400">Secure administration</p>
+            <h1 className="mt-2 text-2xl font-bold text-white sm:text-3xl">
+              {mode === 'setup' ? 'Create first admin' : 'Welcome back'}
+            </h1>
+            <p className="mt-2 text-sm leading-6 text-slate-400">
+              {mode === 'setup'
+                ? 'Set up the owner account for site customization.'
+                : 'Sign in with your authorized administrator account.'}
+            </p>
+          </div>
+          <div className="space-y-4">
+            <Input label="Email" type="email" autoComplete="email" value={email} onChange={setEmail} required />
+            <Input label="Password" type="password" autoComplete={mode === 'setup' ? 'new-password' : 'current-password'} minLength={8} value={password} onChange={setPassword} required />
+          </div>
+          {message && <Alert tone="success">{message}</Alert>}
+          {error && <Alert tone="error">{error}</Alert>}
+          <button disabled={submitting} className="w-full rounded-xl bg-slate-100 py-3.5 font-semibold text-slate-900 hover:bg-white disabled:opacity-50">
+            {submitting ? 'Please wait…' : mode === 'setup' ? 'Create admin account' : 'Sign in'}
           </button>
-          <button
-            type="button"
-            onClick={logout}
-            className="rounded-lg bg-surface-elevated px-3 py-1.5 text-xs text-slate-300 ring-1 ring-slate-600"
-          >
-            Logout
-          </button>
-        </div>
+          {canSetup && (
+            <button type="button" onClick={() => setMode((value) => value === 'setup' ? 'login' : 'setup')} className="w-full text-xs text-slate-400 hover:text-white">
+              {mode === 'setup' ? 'Already created the account? Sign in' : 'Create the first admin account'}
+            </button>
+          )}
+        </form>
       </div>
-
-      {message && <p className="rounded-lg bg-brand-green/10 px-3 py-2 text-sm text-brand-green">{message}</p>}
-      {error && <p className="rounded-lg bg-brand-red/10 px-3 py-2 text-sm text-brand-red">{error}</p>}
-
-      <section className="space-y-3 rounded-xl bg-surface-card p-4 ring-1 ring-slate-700">
-        <h2 className="text-sm font-semibold text-slate-200">Site branding</h2>
-        <Field label="App name" value={settings.appName} onChange={(v) => setSettings({ ...settings, appName: v })} />
-        <Field label="Subtitle" value={settings.appSubtitle} onChange={(v) => setSettings({ ...settings, appSubtitle: v })} />
-        <Field label="Announcement banner" value={settings.announcement} onChange={(v) => setSettings({ ...settings, announcement: v })} />
-        <div className="grid grid-cols-2 gap-3">
-          <ColorField label="Background" value={settings.backgroundColor} onChange={(v) => setSettings({ ...settings, backgroundColor: v })} />
-          <ColorField label="Card color" value={settings.cardColor} onChange={(v) => setSettings({ ...settings, cardColor: v })} />
-          <ColorField label="Accent / gold" value={settings.accentColor} onChange={(v) => setSettings({ ...settings, accentColor: v })} />
-          <ColorField label="Primary" value={settings.primaryColor} onChange={(v) => setSettings({ ...settings, primaryColor: v })} />
-        </div>
-        <button type="button" onClick={saveSettings} className="w-full rounded-lg bg-brand-gold py-2.5 text-sm font-semibold text-surface">
-          Save branding
-        </button>
-      </section>
-
-      <section className="space-y-4 rounded-xl bg-surface-card p-4 ring-1 ring-slate-700">
-        <h2 className="text-sm font-semibold text-slate-200">Images & banners</h2>
-        <p className="text-xs text-slate-500">Stored on your server — no extra cost. Max 5MB each.</p>
-
-        <ImageUploadField
-          label="Logo"
-          hint="Shown in the header (square works best)"
-          kind="logo"
-          currentUrl={settings.logoUrl}
-          uploading={uploading === 'logo'}
-          onUpload={handleUpload}
-          onRemove={handleRemoveImage}
-        />
-
-        <ImageUploadField
-          label="Loading banner"
-          hint="Full-screen image while the app loads"
-          kind="loading"
-          currentUrl={settings.loadingBannerUrl}
-          uploading={uploading === 'loading'}
-          onUpload={handleUpload}
-          onRemove={handleRemoveImage}
-        />
-
-        <ImageUploadField
-          label="Background image"
-          hint="Behind all pages — use a dark image for readability"
-          kind="background"
-          currentUrl={settings.backgroundImageUrl}
-          uploading={uploading === 'background'}
-          onUpload={handleUpload}
-          onRemove={handleRemoveImage}
-        />
-
-        <label className="block text-xs text-slate-400">
-          Background overlay darkness ({settings.backgroundOverlay}%)
-          <input
-            type="range"
-            min={0}
-            max={90}
-            value={settings.backgroundOverlay}
-            onChange={(e) => setSettings({ ...settings, backgroundOverlay: Number(e.target.value) })}
-            className="mt-2 w-full accent-brand-gold"
-          />
-          <p className="mt-1 text-[10px] text-slate-500">Higher = darker overlay so text stays readable</p>
-        </label>
-
-        <button type="button" onClick={saveSettings} className="w-full rounded-lg bg-brand-gold py-2.5 text-sm font-semibold text-surface">
-          Save overlay & branding
-        </button>
-      </section>
-
-      <section className="space-y-3 rounded-xl bg-surface-card p-4 ring-1 ring-slate-700">
-        <h2 className="text-sm font-semibold text-slate-200">Formula (client editable)</h2>
-        <p className="text-xs text-slate-500">How SET index becomes 2D/3D numbers. Confirm rules with your client.</p>
-        <label className="block text-xs text-slate-400">
-          2D method
-          <select
-            value={formula.twoD.method}
-            onChange={(e) => setFormula({ ...formula, twoD: { method: e.target.value as FormulaConfig['twoD']['method'] } })}
-            className="mt-1 w-full rounded-lg bg-surface-elevated px-3 py-2 text-sm text-white ring-1 ring-slate-600"
-          >
-            {FORMULA_2D_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>{o.label}</option>
-            ))}
-          </select>
-        </label>
-        <label className="block text-xs text-slate-400">
-          3D method
-          <select
-            value={formula.threeD.method}
-            onChange={(e) => setFormula({ ...formula, threeD: { method: e.target.value as FormulaConfig['threeD']['method'] } })}
-            className="mt-1 w-full rounded-lg bg-surface-elevated px-3 py-2 text-sm text-white ring-1 ring-slate-600"
-          >
-            {FORMULA_3D_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>{o.label}</option>
-            ))}
-          </select>
-        </label>
-        <button type="button" onClick={saveFormula} className="w-full rounded-lg bg-brand-gold py-2.5 text-sm font-semibold text-surface">
-          Save formula
-        </button>
-      </section>
-
-      <p className="text-center text-[11px] text-slate-500">
-        Give this URL to your client: <span className="text-slate-400">/admin</span>
-      </p>
     </div>
   )
 }
 
-function Field({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+function SiteDashboard({ email }: { email: string }) {
+  const [section, setSection] = useState<Section>('branding')
+  const [settings, setSettings] = useState<SiteSettings | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [uploading, setUploading] = useState<UploadKind | null>(null)
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+  const { refreshSettings } = useSettingsContext()
+
+  useEffect(() => {
+    void fetchSettings()
+      .then(setSettings)
+      .catch((cause) => setError(cause instanceof Error ? cause.message : 'Could not load settings'))
+      .finally(() => setLoading(false))
+  }, [])
+
+  async function persist(next: SiteSettings, success: string) {
+    setSaving(true)
+    setMessage('')
+    setError('')
+    try {
+      await saveSettings(next)
+      setSettings(next)
+      await refreshSettings()
+      setMessage(success)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Save failed')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    if (settings) await persist(settings, 'Site settings saved')
+  }
+
+  async function handleUpload(kind: UploadKind, file?: File) {
+    if (!settings || !file) return
+    setUploading(kind)
+    try {
+      const url = await uploadImage(kind, file)
+      const key = imageKey(kind)
+      await persist({ ...settings, [key]: url }, `${imageLabel(kind)} updated`)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Upload failed')
+    } finally {
+      setUploading(null)
+    }
+  }
+
+  async function removeImage(kind: UploadKind) {
+    if (!settings) return
+    await persist({ ...settings, [imageKey(kind)]: '' }, `${imageLabel(kind)} removed`)
+  }
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-4 pb-10">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-xs font-medium text-slate-500">Site administration</p>
+          <h1 className="text-xl font-bold text-white sm:text-2xl">Appearance & contact</h1>
+          <p className="text-xs text-slate-400">{email}</p>
+        </div>
+        <button onClick={() => supabase.auth.signOut()} className="rounded-lg bg-surface-elevated px-3 py-2 text-xs text-slate-300 ring-1 ring-slate-600">
+          Sign out
+        </button>
+      </header>
+
+      <nav className="grid grid-cols-3 gap-1 rounded-xl bg-surface-card p-1 ring-1 ring-slate-700/60">
+        {([
+          ['branding', 'Branding'],
+          ['images', 'Images'],
+          ['contact', 'Contact'],
+        ] as const).map(([key, label]) => (
+          <button key={key} onClick={() => setSection(key)} className={`rounded-lg px-2 py-2.5 text-xs font-medium ${section === key ? 'bg-slate-100 text-slate-900' : 'text-slate-400 hover:text-white'}`}>
+            {label}
+          </button>
+        ))}
+      </nav>
+
+      {message && <Alert tone="success">{message}</Alert>}
+      {error && <Alert tone="error">{error}</Alert>}
+      {loading && <Status text="Loading site settings…" />}
+
+      {settings && (
+        <form onSubmit={submit}>
+          {section === 'branding' && <BrandingFields settings={settings} setSettings={setSettings} />}
+          {section === 'images' && (
+            <ImageFields
+              settings={settings}
+              uploading={uploading}
+              onUpload={handleUpload}
+              onRemove={removeImage}
+            />
+          )}
+          {section === 'contact' && <ContactFields settings={settings} setSettings={setSettings} />}
+          <button disabled={saving || uploading !== null} className="mt-4 w-full rounded-xl bg-slate-100 py-3 text-sm font-semibold text-slate-900 hover:bg-white disabled:opacity-50">
+            {saving ? 'Saving…' : 'Save changes'}
+          </button>
+        </form>
+      )}
+    </div>
+  )
+}
+
+function BrandingFields({ settings, setSettings }: SettingsFieldsProps) {
+  return (
+    <Panel title="Branding & appearance" description="These values update the public app immediately after saving.">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Input label="Site name" value={settings.appName} onChange={(appName) => setSettings({ ...settings, appName })} required />
+        <Input label="Subtitle" value={settings.appSubtitle} onChange={(appSubtitle) => setSettings({ ...settings, appSubtitle })} />
+        <label className="sm:col-span-2 text-xs text-slate-400">
+          Announcement
+          <textarea value={settings.announcement} onChange={(event) => setSettings({ ...settings, announcement: event.target.value })} rows={3} className={fieldClasses} />
+        </label>
+        <ColorInput label="Primary color" value={settings.primaryColor} onChange={(primaryColor) => setSettings({ ...settings, primaryColor })} />
+        <ColorInput label="Accent color" value={settings.accentColor} onChange={(accentColor) => setSettings({ ...settings, accentColor })} />
+        <ColorInput label="Background color" value={settings.backgroundColor} onChange={(backgroundColor) => setSettings({ ...settings, backgroundColor })} />
+        <ColorInput label="Card color" value={settings.cardColor} onChange={(cardColor) => setSettings({ ...settings, cardColor })} />
+        <label className="sm:col-span-2 text-xs text-slate-400">
+          Background darkness: {settings.backgroundOverlay}%
+          <input type="range" min={0} max={90} value={settings.backgroundOverlay} onChange={(event) => setSettings({ ...settings, backgroundOverlay: Number(event.target.value) })} className="mt-3 w-full accent-slate-200" />
+        </label>
+      </div>
+    </Panel>
+  )
+}
+
+function ImageFields({ settings, uploading, onUpload, onRemove }: {
+  settings: SiteSettings
+  uploading: UploadKind | null
+  onUpload: (kind: UploadKind, file?: File) => Promise<void>
+  onRemove: (kind: UploadKind) => Promise<void>
+}) {
+  return (
+    <Panel title="Images" description="Upload JPG, PNG, WebP, or GIF files up to 5MB.">
+      <div className="grid gap-4 md:grid-cols-3">
+        {(['logo', 'loading', 'background'] as UploadKind[]).map((kind) => {
+          const url = settings[imageKey(kind)]
+          return (
+            <div key={kind} className="overflow-hidden rounded-xl bg-surface-elevated/40 ring-1 ring-slate-700">
+              <div className="flex aspect-video items-center justify-center bg-slate-900/50">
+                {url ? <img src={url} alt="" className="h-full w-full object-cover" /> : <span className="text-xs text-slate-500">No image</span>}
+              </div>
+              <div className="space-y-3 p-3">
+                <p className="text-sm font-medium text-slate-200">{imageLabel(kind)}</p>
+                <label className="block cursor-pointer rounded-lg bg-slate-100 px-3 py-2 text-center text-xs font-semibold text-slate-900">
+                  {uploading === kind ? 'Uploading…' : 'Choose image'}
+                  <input type="file" accept="image/*" disabled={uploading !== null} onChange={(event) => void onUpload(kind, event.target.files?.[0])} className="hidden" />
+                </label>
+                {url && <button type="button" onClick={() => void onRemove(kind)} className="w-full text-xs text-brand-red">Remove</button>}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </Panel>
+  )
+}
+
+function ContactFields({ settings, setSettings }: SettingsFieldsProps) {
+  return (
+    <Panel title="Contact information" description="Only filled fields are displayed publicly.">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Input label="Phone" type="tel" value={settings.contactPhone} onChange={(contactPhone) => setSettings({ ...settings, contactPhone })} placeholder="+95…" />
+        <Input label="Support email" type="email" value={settings.contactEmail} onChange={(contactEmail) => setSettings({ ...settings, contactEmail })} placeholder="support@example.com" />
+        <Input label="Telegram URL or username" value={settings.contactTelegram} onChange={(contactTelegram) => setSettings({ ...settings, contactTelegram })} placeholder="https://t.me/…" />
+        <Input label="Facebook URL" value={settings.contactFacebook} onChange={(contactFacebook) => setSettings({ ...settings, contactFacebook })} placeholder="https://facebook.com/…" />
+        <Input label="Viber number or URL" value={settings.contactViber} onChange={(contactViber) => setSettings({ ...settings, contactViber })} placeholder="+95…" />
+      </div>
+    </Panel>
+  )
+}
+
+interface SettingsFieldsProps {
+  settings: SiteSettings
+  setSettings: (settings: SiteSettings) => void
+}
+
+const fieldClasses = 'mt-1 w-full rounded-lg bg-surface-elevated px-3 py-2.5 text-sm text-white ring-1 ring-slate-600 focus:outline-none focus:ring-slate-400'
+
+function Input({ label, value, onChange, ...props }: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+} & Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>) {
   return (
     <label className="block text-xs text-slate-400">
       {label}
-      <input
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="mt-1 w-full rounded-lg bg-surface-elevated px-3 py-2 text-sm text-white ring-1 ring-slate-600"
-      />
+      <input {...props} value={value} onChange={(event) => onChange(event.target.value)} className={fieldClasses} />
     </label>
   )
 }
 
-function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+function ColorInput({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   return (
-    <label className="block text-xs text-slate-400">
+    <label className="text-xs text-slate-400">
       {label}
-      <div className="mt-1 flex items-center gap-2">
-        <input type="color" value={value} onChange={(e) => onChange(e.target.value)} className="h-9 w-10 cursor-pointer rounded border-0 bg-transparent" />
-        <input value={value} onChange={(e) => onChange(e.target.value)} className="flex-1 rounded-lg bg-surface-elevated px-2 py-2 text-xs text-white ring-1 ring-slate-600" />
+      <div className="mt-1 flex gap-2">
+        <input type="color" value={value} onChange={(event) => onChange(event.target.value)} className="h-10 w-12 rounded" />
+        <input value={value} onChange={(event) => onChange(event.target.value)} className={`${fieldClasses} mt-0 min-w-0 flex-1`} />
       </div>
     </label>
   )
 }
 
-function EyeIcon() {
+function Panel({ title, description, children }: { title: string; description: string; children: ReactNode }) {
   return (
-    <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
-      <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-    </svg>
+    <section className="rounded-xl bg-surface-card p-4 ring-1 ring-slate-700 sm:p-6">
+      <h2 className="font-semibold text-white">{title}</h2>
+      <p className="mb-5 mt-1 text-xs text-slate-500">{description}</p>
+      {children}
+    </section>
   )
 }
 
-function EyeOffIcon() {
+function LogoMark() {
+  return <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-brand-gold/10 text-xl font-black text-brand-gold ring-1 ring-brand-gold/25">2D</span>
+}
+
+function Feature({ text }: { text: string }) {
+  return <div className="flex items-center gap-3 text-sm"><span className="text-brand-gold">✓</span><span className="text-slate-300">{text}</span></div>
+}
+
+function Alert({ tone, children }: { tone: 'success' | 'error'; children: ReactNode }) {
+  return <p className={`rounded-lg px-3 py-2 text-sm ${tone === 'success' ? 'bg-brand-green/10 text-brand-green' : 'bg-brand-red/10 text-brand-red'}`}>{children}</p>
+}
+
+function Status({ text }: { text: string }) {
+  return <div className="py-16 text-center text-sm text-slate-400">{text}</div>
+}
+
+function SetupRequired() {
+  return <div className="mx-auto max-w-lg py-10"><Alert tone="error">Add your Supabase URL and anon key to `.env`.</Alert></div>
+}
+
+function AccessDenied({ error }: { error: string }) {
   return (
-    <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M3.98 8.223A10.477 10.477 0 001.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 01-4.293 5.774M6.228 6.228L3 3m3.228 3.228l3.65 3.65m7.894 7.894L21 21m-3.228-3.228l-3.65-3.65m0 0a3 3 0 10-4.243-4.243m4.242 4.242L9.88 9.88" />
-    </svg>
+    <div className="mx-auto max-w-md py-10">
+      <div className="space-y-4 rounded-2xl bg-surface-card p-6 text-center ring-1 ring-slate-700">
+        <h1 className="text-xl font-bold text-white">Admin access denied</h1>
+        <p className="text-sm text-slate-400">{error || 'This account is not an authorized administrator.'}</p>
+        <button onClick={() => supabase.auth.signOut()} className="rounded-xl bg-slate-100 px-5 py-2.5 text-sm font-semibold text-slate-900">Sign out</button>
+      </div>
+    </div>
   )
+}
+
+function imageKey(kind: UploadKind): 'logoUrl' | 'loadingBannerUrl' | 'backgroundImageUrl' {
+  if (kind === 'logo') return 'logoUrl'
+  if (kind === 'loading') return 'loadingBannerUrl'
+  return 'backgroundImageUrl'
+}
+
+function imageLabel(kind: UploadKind): string {
+  if (kind === 'logo') return 'Site logo'
+  if (kind === 'loading') return 'Loading image'
+  return 'Background image'
 }

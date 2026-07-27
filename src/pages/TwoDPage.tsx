@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import { fetch2DResults } from '../api/client'
-import { useLiveData } from '../hooks/useLiveData'
-import LiveBadge from '../components/LiveBadge'
-import { Result2DCard, SetIndexBar } from '../components/NumberDisplay'
+import Live2DBoard from '../components/Live2DBoard'
+import { Result2DCard } from '../components/NumberDisplay'
+import { useLive2D } from '../hooks/useLive2D'
 import type { Result2D } from '../types/lottery'
 import { formatDate, groupByDate } from '../utils/format'
 
 export default function TwoDPage() {
-  const { data: live } = useLiveData()
+  const { data: live, error: liveError } = useLive2D()
   const [results, setResults] = useState<Result2D[]>([])
 
   useEffect(() => {
@@ -16,8 +16,6 @@ export default function TwoDPage() {
 
   const grouped = groupByDate(results)
   const dates = [...grouped.keys()]
-  const liveStatus = live?.liveStatus
-  const setIndex = live?.setIndex
 
   return (
     <div className="space-y-4 animate-slide-up">
@@ -26,28 +24,24 @@ export default function TwoDPage() {
           <h2 className="text-lg font-bold text-white">2D Results</h2>
           <p className="text-xs text-slate-400">၂D ရလဒ်များ</p>
         </div>
-        {liveStatus && (
-          <LiveBadge
-            isLive={liveStatus.isLive}
-            label={liveStatus.message}
-            labelMm={liveStatus.messageMm}
-          />
-        )}
+        <span className="text-[10px] text-slate-500">Live API + Supabase history</span>
       </div>
 
-      {setIndex && (
-        <SetIndexBar
-          value={setIndex.value}
-          change={setIndex.change}
-          changePercent={setIndex.changePercent}
-        />
+      {live && <Live2DBoard data={live} />}
+      {liveError && !live && (
+        <p className="rounded-xl bg-brand-red/10 p-4 text-sm text-brand-red ring-1 ring-brand-red/30">
+          {liveError}
+        </p>
       )}
 
-      {results.length > 0 && <Result2DCard result={results[0]} variant="hero" />}
-
       <section>
-        <h3 className="mb-3 text-sm font-semibold text-slate-300">History</h3>
+        <h3 className="mb-3 text-sm font-semibold text-slate-300">Saved history</h3>
         <div className="space-y-4">
+          {results.length === 0 && (
+            <p className="rounded-xl bg-surface-card/40 py-8 text-center text-sm text-slate-500">
+              No saved results yet
+            </p>
+          )}
           {dates.map((date) => (
             <div key={date}>
               <p className="mb-2 text-xs font-medium text-slate-400">
