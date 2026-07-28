@@ -28,3 +28,54 @@ export async function fetchHourly2D(date: string): Promise<Hourly2DResult[]> {
   }
   return (data ?? []).map((row) => rowToHourly(row))
 }
+
+export async function fetchHourlyArchive(limit = 5_000): Promise<Hourly2DResult[]> {
+  requireSupabaseConfig()
+  const { data, error } = await supabase
+    .from('hourly_results')
+    .select('*')
+    .order('date', { ascending: false })
+    .order('hour', { ascending: true })
+    .limit(limit)
+  if (error) throw new Error(error.message)
+  return (data ?? []).map((row) => rowToHourly(row))
+}
+
+export async function saveHourlySchedule(
+  date: string,
+  numbers: Record<number, string>,
+): Promise<Hourly2DResult[]> {
+  requireSupabaseConfig()
+  const entries = Object.entries(numbers)
+    .map(([hour, number]) => ({ hour: Number(hour), number: number.trim() }))
+    .filter((entry) => entry.number)
+
+  const invalid = entries.find((entry) => entry.hour < 9 || entry.hour > 21 || !/^\d{2}$/.test(entry.number))
+  if (invalid) throw new Error('Every winning number must contain exactly two digits.')
+
+  const existing = await fetchHourly2D(date)
+  const savedHours = new Set(entries.map((entry) => entry.hour))
+  const deleteIds = existing.filter((result) => !savedHours.has(result.hour)).map((result) => result.id)
+
+  if (entries.length) {
+    const { error } = await supabase.from('hourly_results').upsert(
+      entries.map((entry) => ({
+        date,
+        hour: entry.hour,
+        number: entry.number,
+        set_index: 0,
+        value: 0,
+        captured_at: new Date().toISOString(),
+      })),
+      { onConflict: 'date,hour' },
+    )
+    if (error) throw new Error(error.message)
+  }
+
+  if (deleteIds.length) {
+    const { error } = await supabase.from('hourly_results').delete().in('id', deleteIds)
+    if (error) throw new Error(error.message)
+  }
+
+  return fetchHourly2D(date)
+}

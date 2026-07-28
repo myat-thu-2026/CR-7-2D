@@ -1,96 +1,47 @@
 import { useEffect, useMemo, useState } from 'react'
-import { fetch2DHistory, type Live2DHistoryDay } from '../api/live2d'
-import { useLive2D } from '../hooks/useLive2D'
-import type { CalendarStats } from '../types/api'
-import type { Live2DData } from '../types/live2d'
-import type { Result2D } from '../types/lottery'
-import { formatDate, slotLabel } from '../utils/format'
+import { fetchHourlyArchive } from '../api/hourly2d'
+import Hourly2DBoard from '../components/Hourly2DBoard'
+import { useLanguage, type Language } from '../context/LanguageContext'
+import { useHourly2D } from '../hooks/useHourly2D'
+import type { Hourly2DResult } from '../types/live2d'
+import { formatDate } from '../utils/format'
 
 export default function CalendarPage() {
   const [selectedDate, setSelectedDate] = useState(todayMMT)
-  const [dayResults, setDayResults] = useState<Result2D[]>([])
-  const [historyDays, setHistoryDays] = useState<Live2DHistoryDay[]>([])
-  const [loadingDay, setLoadingDay] = useState(false)
-  const [dayError, setDayError] = useState('')
-  const { data: liveToday } = useLive2D()
+  const [archive, setArchive] = useState<Hourly2DResult[]>([])
+  const [archiveError, setArchiveError] = useState('')
+  const { results, error } = useHourly2D(selectedDate)
+  const { language, t } = useLanguage()
 
   useEffect(() => {
-    void fetch2DHistory().then(setHistoryDays).catch(() => {})
+    void fetchHourlyArchive()
+      .then((results) => setArchive(results.filter(isResultReleased)))
+      .catch((cause) => setArchiveError(cause instanceof Error ? cause.message : 'Could not load history'))
   }, [])
 
-  useEffect(() => {
-    const controller = new AbortController()
-    setDayError('')
-
-    if (liveToday?.date === selectedDate) {
-      setDayResults(liveToResults(liveToday))
-      setLoadingDay(false)
-      return () => controller.abort()
-    }
-
-    setLoadingDay(true)
-    void fetch2DHistory(selectedDate, controller.signal)
-      .then((days) => {
-        const day = days[0]
-        setDayResults(day ? historyToResults(day) : [])
-        if (day) {
-          setHistoryDays((current) => current.some((item) => item.date === day.date) ? current : [...current, day])
-        }
-      })
-      .catch((cause) => {
-        if (cause instanceof DOMException && cause.name === 'AbortError') return
-        setDayResults([])
-        setDayError(cause instanceof Error ? cause.message : 'Could not load this date')
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoadingDay(false)
-      })
-    return () => {
-      controller.abort()
-    }
-  }, [liveToday, selectedDate])
-
-  const dates = useMemo(() => {
-    const values = historyDays.map((day) => day.date)
-    if (liveToday?.draws.some((draw) => draw.number)) values.push(liveToday.date)
-    return [...new Set(values)]
-  }, [historyDays, liveToday])
-
-  const stats = useMemo<CalendarStats>(() => {
-    const historicalDraws = historyDays.reduce((total, day) => total + day.draws.filter((draw) => draw.number).length, 0)
-    const liveIsNew = Boolean(liveToday && !historyDays.some((day) => day.date === liveToday.date))
-    const liveDraws = liveIsNew ? liveToday!.draws.filter((draw) => draw.number).length : 0
-    return {
-      totalDraws: historicalDraws + liveDraws,
-      totalDays: dates.length,
-      latestDate: [...dates].sort().reverse()[0] ?? null,
-    }
-  }, [dates, historyDays, liveToday])
-
+  const dates = useMemo(() => [...new Set(archive.map((result) => result.date))], [archive])
   const calendarDays = useMemo(() => buildCalendarDays(selectedDate), [selectedDate])
+  const latestDate = [...dates].sort().reverse()[0] ?? null
 
   return (
     <div className="space-y-4 animate-slide-up">
       <div>
-        <h2 className="text-lg font-bold text-white">2D Calendar</h2>
-        <p className="text-xs text-slate-400">၂D ပြက္ခဒိန် · Historical results</p>
+        <h2 className="text-lg font-bold text-white">{t('historyTitle')}</h2>
+        <p className="text-xs text-slate-400">{t('historySubtitle')}</p>
       </div>
 
-      <MonthNavigator
-        selectedDate={selectedDate}
-        onChange={setSelectedDate}
-        availableDates={dates}
-      />
+      <MonthNavigator selectedDate={selectedDate} onChange={setSelectedDate} availableDates={dates} language={language} />
 
       <div className="grid grid-cols-7 gap-1">
-        {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
-          <div key={d} className="py-1 text-center text-[10px] font-medium text-slate-500">
-            {d}
-          </div>
+        {(language === 'mm'
+          ? ['နွေ', 'လာ', 'ဂါ', 'ဟူး', 'ကြာ', 'သော', 'နေ']
+          : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+        ).map((day) => (
+          <div key={day} className="py-1 text-center text-[10px] font-medium text-slate-500">{day}</div>
         ))}
-        {calendarDays.map((day, i) => (
+        {calendarDays.map((day, index) => (
           <CalendarDay
-            key={i}
+            key={index}
             day={day}
             isSelected={day.date === selectedDate}
             hasResults={day.date ? dates.includes(day.date) : false}
@@ -101,95 +52,26 @@ export default function CalendarPage() {
 
       <section>
         <h3 className="mb-3 text-sm font-semibold text-slate-300">
-          {formatDate(selectedDate)} · {formatDate(selectedDate, 'mm')}
+          {formatDate(selectedDate, language)}
         </h3>
-        {loadingDay ? (
-          <p className="rounded-xl bg-surface-card/40 py-8 text-center text-sm text-slate-500">
-            Loading results…
-          </p>
-        ) : dayError ? (
-          <p className="rounded-xl bg-brand-red/10 px-4 py-6 text-center text-sm text-brand-red ring-1 ring-brand-red/30">
-            {dayError}
-          </p>
-        ) : dayResults.length > 0 ? (
-          <div className="space-y-2">
-            {dayResults.map((result) => (
-              <div
-                key={result.id}
-                className="flex items-center justify-between rounded-xl bg-surface-card px-4 py-3 ring-1 ring-slate-700/50"
-              >
-                <div className="flex items-center gap-3">
-                  <span className="text-2xl font-bold text-brand-gold">{result.number}</span>
-                  <div>
-                    <p className="text-xs text-slate-400">{slotLabel(result.slot)}</p>
-                    <p className="text-[11px] text-slate-500">
-                      SET {result.setIndex.toFixed(2)} · Value {result.value.toLocaleString('en-US')}
-                    </p>
-                  </div>
-                </div>
-                {result.id.startsWith('live-') && (
-                  <span className="rounded-full bg-brand-green/10 px-2 py-1 text-[9px] font-semibold uppercase text-brand-green">
-                    Live API
-                  </span>
-                )}
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className="rounded-xl bg-surface-card/40 py-8 text-center text-sm text-slate-500">
-            No results for this date
+        <Hourly2DBoard date={selectedDate} results={results} showHero={false} />
+        {(error || archiveError) && (
+          <p className="mt-3 rounded-xl bg-brand-red/10 p-4 text-sm text-brand-red ring-1 ring-brand-red/30">
+            {error || archiveError}
           </p>
         )}
       </section>
 
       <section>
-        <h3 className="mb-3 text-sm font-semibold text-slate-300">Loaded API history</h3>
+        <h3 className="mb-3 text-sm font-semibold text-slate-300">{t('historyStats')}</h3>
         <div className="grid grid-cols-3 gap-2">
-          <StatCard label="Draws" value={String(stats.totalDraws)} />
-          <StatCard label="Days" value={String(stats.totalDays)} />
-          <StatCard
-            label="Latest"
-            value={stats.latestDate ? formatDate(stats.latestDate).split(' ').slice(0, 2).join(' ') : '-'}
-          />
+          <StatCard label={t('winners')} value={String(archive.length)} />
+          <StatCard label={t('days')} value={String(dates.length)} />
+          <StatCard label={t('latest')} value={latestDate ? formatDate(latestDate, language).split(' ').slice(0, 2).join(' ') : '-'} />
         </div>
       </section>
     </div>
   )
-}
-
-function todayMMT(): string {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Yangon',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(new Date())
-  const value = (type: string) => parts.find((part) => part.type === type)?.value ?? ''
-  return `${value('year')}-${value('month')}-${value('day')}`
-}
-
-function liveToResults(live: Live2DData): Result2D[] {
-  return drawsToResults(live.date, live.draws, 'live')
-}
-
-function historyToResults(day: Live2DHistoryDay): Result2D[] {
-  return drawsToResults(day.date, day.draws, 'history')
-}
-
-function drawsToResults(date: string, draws: Live2DData['draws'], source: 'live' | 'history'): Result2D[] {
-  return draws.flatMap((draw) => {
-    if (!draw.number || draw.set === null || draw.value === null) return []
-    return [{
-      id: `${source}-${date}-${draw.slot}`,
-      date,
-      session: draw.slot === '09:30' || draw.slot === '12:01' ? 'morning' as const : 'evening' as const,
-      slot: draw.slot,
-      number: draw.number,
-      set: Math.trunc(draw.set),
-      value: draw.value,
-      setIndex: draw.set,
-    }]
-  })
 }
 
 interface CalendarDayData {
@@ -198,23 +80,20 @@ interface CalendarDayData {
 }
 
 function buildCalendarDays(selectedDate: string): CalendarDayData[] {
-  if (!selectedDate) return []
-
-  const d = new Date(selectedDate + 'T00:00:00')
-  const year = d.getFullYear()
-  const month = d.getMonth()
-  const firstDay = new Date(year, month, 1)
-  const lastDay = new Date(year, month + 1, 0)
-  const startPad = firstDay.getDay()
+  const selected = new Date(`${selectedDate}T00:00:00`)
+  const year = selected.getFullYear()
+  const month = selected.getMonth()
+  const startPad = new Date(year, month, 1).getDay()
+  const lastDay = new Date(year, month + 1, 0).getDate()
   const days: CalendarDayData[] = []
 
-  for (let i = 0; i < startPad; i++) days.push({ date: null, dayNum: null })
-
-  for (let day = 1; day <= lastDay.getDate(); day++) {
-    const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
-    days.push({ date: dateStr, dayNum: day })
+  for (let index = 0; index < startPad; index++) days.push({ date: null, dayNum: null })
+  for (let day = 1; day <= lastDay; day++) {
+    days.push({
+      date: `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+      dayNum: day,
+    })
   }
-
   return days
 }
 
@@ -222,26 +101,29 @@ function MonthNavigator({
   selectedDate,
   onChange,
   availableDates,
+  language,
 }: {
   selectedDate: string
   onChange: (date: string) => void
   availableDates: string[]
+  language: Language
 }) {
-  const d = new Date(selectedDate + 'T00:00:00')
+  const selected = new Date(`${selectedDate}T00:00:00`)
 
-  const navigate = (delta: number) => {
-    const nd = new Date(d)
-    nd.setMonth(nd.getMonth() + delta)
-    const dateStr = nd.toISOString().split('T')[0]
-    const closest = availableDates.find((ad) => ad.startsWith(dateStr.slice(0, 7)))
-    onChange(closest ?? dateStr)
+  function navigate(delta: number) {
+    const next = new Date(selected)
+    next.setDate(1)
+    next.setMonth(next.getMonth() + delta)
+    const month = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}`
+    const available = availableDates.find((date) => date.startsWith(month))
+    onChange(available ?? `${month}-01`)
   }
 
   return (
     <div className="flex items-center justify-between rounded-xl bg-surface-card px-4 py-3 ring-1 ring-slate-700/50">
       <button type="button" onClick={() => navigate(-1)} className="rounded-lg p-2 text-slate-400 hover:bg-surface-elevated hover:text-white" aria-label="Previous month">‹</button>
       <span className="text-sm font-semibold text-slate-200">
-        {formatDate(selectedDate)} · {formatDate(selectedDate, 'mm')}
+        {selected.toLocaleDateString(language === 'mm' ? 'my-MM' : 'en-US', { month: 'long', year: 'numeric' })}
       </span>
       <button type="button" onClick={() => navigate(1)} className="rounded-lg p-2 text-slate-400 hover:bg-surface-elevated hover:text-white" aria-label="Next month">›</button>
     </div>
@@ -260,7 +142,6 @@ function CalendarDay({
   onSelect: () => void
 }) {
   if (!day.dayNum) return <div className="aspect-square" />
-
   return (
     <button
       type="button"
@@ -274,9 +155,7 @@ function CalendarDay({
       }`}
     >
       {day.dayNum}
-      {hasResults && !isSelected && (
-        <span className="mx-auto mt-0.5 block h-1 w-1 rounded-full bg-brand-gold" />
-      )}
+      {hasResults && !isSelected && <span className="mx-auto mt-0.5 block h-1 w-1 rounded-full bg-brand-gold" />}
     </button>
   )
 }
@@ -288,4 +167,36 @@ function StatCard({ label, value }: { label: string; value: string }) {
       <p className="text-[10px] text-slate-500">{label}</p>
     </div>
   )
+}
+
+function todayMMT(): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Yangon',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date())
+  const value = (type: string) => parts.find((part) => part.type === type)?.value ?? ''
+  return `${value('year')}-${value('month')}-${value('day')}`
+}
+
+function isResultReleased(result: Hourly2DResult): boolean {
+  const now = myanmarDateAndHour()
+  return result.date < now.date || (result.date === now.date && result.hour <= now.hour)
+}
+
+function myanmarDateAndHour(): { date: string; hour: number } {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Yangon',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date())
+  const value = (type: string) => parts.find((part) => part.type === type)?.value ?? ''
+  return {
+    date: `${value('year')}-${value('month')}-${value('day')}`,
+    hour: Number(value('hour')),
+  }
 }

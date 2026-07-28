@@ -16,23 +16,8 @@ Open `/admin` and create the first administrator. The database permits exactly o
 
 Do not put the service-role key in this Vite application.
 
-## Hourly 2D snapshots
+## Hourly winning numbers
 
-The Home page reads hourly snapshots from `hourly_results`. Deploy the capture function:
+Use the **Winning** tab under `/admin` to schedule two-digit winners for each hour from 9 AM through 9 PM Myanmar time. No cron job or external 2D API is required.
 
-```bash
-npx supabase login
-npx supabase link --project-ref YOUR_PROJECT_REF
-npx supabase secrets set HOURLY_CAPTURE_SECRET=YOUR_LONG_RANDOM_SECRET
-npx supabase functions deploy capture-hourly-2d --no-verify-jwt
-```
-
-In **Supabase Dashboard > Integrations > Cron**, create an HTTP job:
-
-- Schedule: `30 2-14 * * *`
-- Method: `POST`
-- URL: `https://YOUR_PROJECT_REF.supabase.co/functions/v1/capture-hourly-2d`
-- Header: `x-cron-secret: YOUR_LONG_RANDOM_SECRET`
-- Body: `{}`
-
-The UTC schedule runs at the start of every Myanmar hour from 9 AM through 9 PM. The function skips captures when the upstream API has no current-day number.
+Future rows are visible to administrators but protected from public queries by Row Level Security. Public clients poll every 30 seconds and reveal each number after its scheduled hour.

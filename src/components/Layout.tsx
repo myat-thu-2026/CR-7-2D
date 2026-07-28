@@ -1,20 +1,30 @@
 import { NavLink, Outlet } from 'react-router-dom'
+import { useState } from 'react'
 import { mediaUrl } from '../api/client'
 import { useLiveClock } from '../hooks/useLiveClock'
 import { useSettings } from '../context/SettingsContext'
+import { useLanguage } from '../context/LanguageContext'
+import { requestPwaInstall } from '../lib/pwa'
 
 const navItems = [
-  { to: '/', label: 'Home', labelMm: 'ပင်မစာမျက်နှာ', icon: HomeIcon },
-  { to: '/2d', label: '2D', labelMm: '၂D', icon: TwoDIcon },
-  { to: '/3d', label: '3D', labelMm: '၃D', icon: ThreeDIcon },
-  { to: '/calendar', label: 'Calendar', labelMm: 'ပြက္ခဒိန်', icon: CalendarIcon },
+  { kind: 'route' as const, to: '/', labelKey: 'home' as const, icon: HomeIcon },
+  { kind: 'route' as const, to: '/2d', label: '2D', icon: TwoDIcon },
+  { kind: 'install' as const, labelKey: 'installApp' as const, icon: InstallIcon },
+  { kind: 'route' as const, to: '/calendar', labelKey: 'calendar' as const, icon: CalendarIcon },
 ]
 
 export default function Layout() {
   const settings = useSettings()
+  const { language, setLanguage, t } = useLanguage()
+  const [languageMenuOpen, setLanguageMenuOpen] = useState(false)
   const bg = mediaUrl(settings.backgroundImageUrl)
   const logo = mediaUrl(settings.logoUrl)
   const overlay = Math.min(90, Math.max(0, settings.backgroundOverlay ?? 65))
+
+  const installApp = async () => {
+    const result = await requestPwaInstall()
+    if (result === 'unavailable') window.alert(t('installHelp'))
+  }
 
   return (
     <div className="relative flex min-h-dvh flex-col bg-surface">
@@ -32,8 +42,8 @@ export default function Layout() {
       )}
 
       <header className="sticky top-0 z-50 border-b border-slate-700/50 bg-surface/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-lg items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-2.5">
+        <div className="mx-auto grid max-w-lg grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 py-3">
+          <div className="flex min-w-0 items-center gap-2.5">
             {logo ? (
               <img
                 src={logo}
@@ -45,12 +55,50 @@ export default function Layout() {
                 <span className="text-sm font-bold text-brand-gold">2D</span>
               </div>
             )}
-            <div>
-              <h1 className="text-base font-bold leading-tight text-white">{settings.appName}</h1>
-              <p className="text-[11px] text-slate-400">{settings.appSubtitle}</p>
+            <div className="min-w-0">
+              <h1 className="truncate text-base font-bold leading-tight text-white">{settings.appName}</h1>
+              <p className="truncate text-[11px] text-slate-400">{settings.appSubtitle}</p>
             </div>
           </div>
           <Clock />
+          <div
+            className="relative justify-self-end"
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setLanguageMenuOpen(false)
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setLanguageMenuOpen((open) => !open)}
+              className="flex items-center gap-1.5 rounded-lg bg-surface-elevated px-2.5 py-1.5 text-[10px] font-semibold text-slate-200 ring-1 ring-slate-600 hover:text-white"
+              aria-label={t('language')}
+              aria-haspopup="menu"
+              aria-expanded={languageMenuOpen}
+            >
+              <span>{language === 'mm' ? 'မြန်မာ' : 'English'}</span>
+              <ChevronDown open={languageMenuOpen} />
+            </button>
+            {languageMenuOpen && (
+              <div role="menu" className="absolute right-0 top-full z-[60] mt-2 w-32 overflow-hidden rounded-xl bg-surface-card p-1 shadow-2xl ring-1 ring-slate-600">
+                <LanguageOption
+                  label="မြန်မာ"
+                  selected={language === 'mm'}
+                  onSelect={() => {
+                    setLanguage('mm')
+                    setLanguageMenuOpen(false)
+                  }}
+                />
+                <LanguageOption
+                  label="English"
+                  selected={language === 'en'}
+                  onSelect={() => {
+                    setLanguage('en')
+                    setLanguageMenuOpen(false)
+                  }}
+                />
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
@@ -60,26 +108,41 @@ export default function Layout() {
 
       <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-slate-700/50 bg-surface-card/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-lg">
-          {navItems.map(({ to, label, labelMm, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={to === '/'}
-              className={({ isActive }) =>
-                `flex flex-1 flex-col items-center gap-0.5 py-2.5 transition-colors ${
-                  isActive ? 'text-brand-gold' : 'text-slate-400 hover:text-slate-200'
-                }`
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <Icon active={isActive} />
-                  <span className="text-[10px] font-medium">{label}</span>
-                  <span className="text-[9px] opacity-70">{labelMm}</span>
-                </>
-              )}
-            </NavLink>
-          ))}
+          {navItems.map((item) => {
+            const Icon = item.icon
+            if (item.kind === 'install') {
+              return (
+                <button
+                  key="install"
+                  type="button"
+                  onClick={() => void installApp()}
+                  className="flex flex-1 flex-col items-center gap-0.5 py-2.5 text-slate-400 transition-colors hover:text-slate-200"
+                >
+                  <Icon active={false} />
+                  <span className="text-[10px] font-medium">{t(item.labelKey)}</span>
+                </button>
+              )
+            }
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.to === '/'}
+                className={({ isActive }) =>
+                  `flex flex-1 flex-col items-center gap-0.5 py-2.5 transition-colors ${
+                    isActive ? 'text-brand-gold' : 'text-slate-400 hover:text-slate-200'
+                  }`
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <Icon active={isActive} />
+                    <span className="text-[10px] font-medium">{'label' in item ? item.label : t(item.labelKey)}</span>
+                  </>
+                )}
+              </NavLink>
+            )
+          })}
         </div>
       </nav>
     </div>
@@ -90,10 +153,35 @@ function Clock() {
   const time = useLiveClock()
 
   return (
-    <div className="text-right">
+    <div className="whitespace-nowrap text-center">
       <p className="text-sm font-semibold tabular-nums text-slate-200">{time}</p>
       <p className="text-[10px] text-slate-500">MMT (UTC+6:30)</p>
     </div>
+  )
+}
+
+function LanguageOption({ label, selected, onSelect }: { label: string; selected: boolean; onSelect: () => void }) {
+  return (
+    <button
+      type="button"
+      role="menuitemradio"
+      aria-checked={selected}
+      onClick={onSelect}
+      className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs ${
+        selected ? 'bg-brand-gold/10 text-brand-gold' : 'text-slate-300 hover:bg-surface-elevated'
+      }`}
+    >
+      <span>{label}</span>
+      {selected && <span aria-hidden="true">✓</span>}
+    </button>
+  )
+}
+
+function ChevronDown({ open }: { open: boolean }) {
+  return (
+    <svg className={`h-3 w-3 transition-transform ${open ? 'rotate-180' : ''}`} viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+      <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clipRule="evenodd" />
+    </svg>
   )
 }
 
@@ -114,11 +202,11 @@ function TwoDIcon({ active }: { active: boolean }) {
   )
 }
 
-function ThreeDIcon({ active }: { active: boolean }) {
+function InstallIcon({ active }: { active: boolean }) {
   return (
-    <div className={`flex h-5 w-5 items-center justify-center rounded text-[10px] font-bold ${active ? 'bg-brand-gold text-surface' : 'border border-current'}`}>
-      3D
-    </div>
+    <svg className={`h-5 w-5 ${active ? 'text-brand-gold' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v12m0 0l-4-4m4 4l4-4M5 15v4a2 2 0 002 2h10a2 2 0 002-2v-4" />
+    </svg>
   )
 }
 
@@ -129,3 +217,4 @@ function CalendarIcon({ active }: { active: boolean }) {
     </svg>
   )
 }
+

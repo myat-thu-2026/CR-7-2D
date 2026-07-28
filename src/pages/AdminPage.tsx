@@ -1,11 +1,14 @@
 import { useEffect, useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { fetchSettings, saveSettings, uploadImage } from '../api/client'
+import { fetchHourly2D, saveHourlySchedule } from '../api/hourly2d'
 import { useSettingsContext } from '../context/SettingsContext'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import type { SiteSettings, UploadKind } from '../types/api'
 
-type Section = 'branding' | 'images' | 'contact'
+type Section = 'winning' | 'branding' | 'images' | 'contact'
+
+const SCHEDULE_HOURS = Array.from({ length: 13 }, (_, index) => index + 9)
 
 export default function AdminPage() {
   const [session, setSession] = useState<Session | null>(null)
@@ -153,7 +156,7 @@ function Login() {
 }
 
 function SiteDashboard({ email }: { email: string }) {
-  const [section, setSection] = useState<Section>('branding')
+  const [section, setSection] = useState<Section>('winning')
   const [settings, setSettings] = useState<SiteSettings | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -222,8 +225,9 @@ function SiteDashboard({ email }: { email: string }) {
         </button>
       </header>
 
-      <nav className="grid grid-cols-3 gap-1 rounded-xl bg-surface-card p-1 ring-1 ring-slate-700/60">
+      <nav className="grid grid-cols-4 gap-1 rounded-xl bg-surface-card p-1 ring-1 ring-slate-700/60">
         {([
+          ['winning', 'Winning'],
           ['branding', 'Branding'],
           ['images', 'Images'],
           ['contact', 'Contact'],
@@ -238,7 +242,8 @@ function SiteDashboard({ email }: { email: string }) {
       {error && <Alert tone="error">{error}</Alert>}
       {loading && <Status text="Loading site settings…" />}
 
-      {settings && (
+      {section === 'winning' && <WinningSchedule />}
+      {section !== 'winning' && settings && (
         <form onSubmit={submit}>
           {section === 'branding' && <BrandingFields settings={settings} setSettings={setSettings} />}
           {section === 'images' && (
@@ -256,6 +261,102 @@ function SiteDashboard({ email }: { email: string }) {
         </form>
       )}
     </div>
+  )
+}
+
+function WinningSchedule() {
+  const [date, setDate] = useState(todayMMT)
+  const [numbers, setNumbers] = useState<Record<number, string>>({})
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    setLoading(true)
+    setError('')
+    void fetchHourly2D(date)
+      .then((results) => {
+        if (!active) return
+        setNumbers(Object.fromEntries(results.map((result) => [result.hour, result.number])))
+      })
+      .catch((cause) => {
+        if (active) setError(cause instanceof Error ? cause.message : 'Could not load schedule')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [date])
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    setSaving(true)
+    setMessage('')
+    setError('')
+    try {
+      const saved = await saveHourlySchedule(date, numbers)
+      setNumbers(Object.fromEntries(saved.map((result) => [result.hour, result.number])))
+      setMessage('Winning-number schedule saved')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not save schedule')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <form onSubmit={submit}>
+      <Panel
+        title="Hourly winning-number schedule"
+        description="Enter two-digit winners from 9 AM through 9 PM. Each number stays private until its Myanmar release hour."
+      >
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+          <Input label="Schedule date" type="date" value={date} onChange={setDate} required />
+          <button type="button" onClick={() => setNumbers({})} className="rounded-lg px-3 py-2 text-xs text-brand-red hover:bg-brand-red/10">
+            Clear this date
+          </button>
+        </div>
+
+        {loading ? <Status text="Loading schedule…" /> : (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {SCHEDULE_HOURS.map((hour) => (
+              <label key={hour} className="rounded-xl bg-surface-elevated/40 p-3 text-xs text-slate-400 ring-1 ring-slate-700">
+                <span className="flex items-center justify-between">
+                  <span className="font-semibold text-slate-200">{hourLabel(hour)}</span>
+                  <span className="text-[9px] uppercase text-slate-500">MMT</span>
+                </span>
+                <input
+                  value={numbers[hour] ?? ''}
+                  onChange={(event) => {
+                    const number = event.target.value.replace(/\D/g, '').slice(0, 2)
+                    setNumbers((current) => ({ ...current, [hour]: number }))
+                  }}
+                  inputMode="numeric"
+                  pattern="\d{2}"
+                  maxLength={2}
+                  placeholder="--"
+                  aria-label={`${hourLabel(hour)} winning number`}
+                  className="mt-3 w-full rounded-lg bg-slate-900/50 px-3 py-3 text-center text-2xl font-black tracking-widest text-brand-gold ring-1 ring-slate-600 focus:outline-none focus:ring-slate-400"
+                />
+                <p className="mt-2 text-center text-[9px] text-slate-500">
+                  Releases at {hourLabel(hour)}
+                </p>
+              </label>
+            ))}
+          </div>
+        )}
+
+        {message && <div className="mt-4"><Alert tone="success">{message}</Alert></div>}
+        {error && <div className="mt-4"><Alert tone="error">{error}</Alert></div>}
+      </Panel>
+      <button disabled={saving || loading} className="mt-4 w-full rounded-xl bg-slate-100 py-3 text-sm font-semibold text-slate-900 hover:bg-white disabled:opacity-50">
+        {saving ? 'Saving schedule…' : 'Save winning numbers'}
+      </button>
+    </form>
   )
 }
 
@@ -412,4 +513,21 @@ function imageLabel(kind: UploadKind): string {
   if (kind === 'logo') return 'Site logo'
   if (kind === 'loading') return 'Loading image'
   return 'Background image'
+}
+
+function todayMMT(): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Yangon',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date())
+  const value = (type: string) => parts.find((part) => part.type === type)?.value ?? ''
+  return `${value('year')}-${value('month')}-${value('day')}`
+}
+
+function hourLabel(hour: number): string {
+  if (hour === 12) return '12 PM'
+  if (hour > 12) return `${hour - 12} PM`
+  return `${hour} AM`
 }

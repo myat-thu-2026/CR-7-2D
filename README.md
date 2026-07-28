@@ -1,27 +1,26 @@
 # MM 2D3D Supabase MVP
 
-A browser-first live lottery app with Supabase-managed branding and contact content.
+A browser-first hourly lottery app managed through a secure Supabase admin dashboard.
 
 ## Architecture
 
 ```text
-2D API ──live results──────┐
-Public visitor ────────────┼── React app
-Admin ──site settings──────┘      ├── Supabase Postgres
-                                 └── Supabase Storage
+Admin ──winning schedule + site settings── Supabase
+                                              ↓
+Public visitor ───────────────────────── React app
 ```
 
-Lottery numbers are read-only and come from the live 2D API. Supabase stores site settings, contact information, images, and optional historical data.
+Administrators schedule one winning number per hour from 9 AM through 9 PM Myanmar time. Row Level Security keeps future winners private until their release hour.
 
 ## MVP features
 
-- Public 2D and 3D result history
-- Public calendar and holiday list
+- Public hourly 2D history and calendar
 - Email/password admin authentication
-- Live 2D API polling every 10 seconds
+- Admin-managed hourly winning-number schedule
+- Automatic time-based release without an external 2D API
 - Editable site names, announcements, colors, and images
 - Editable phone, email, Telegram, Facebook, and Viber contacts
-- Lottery result tables are read-only to browser users and administrators
+- Future winning numbers are hidden from public database queries
 
 ## Setup
 
@@ -48,7 +47,7 @@ The dashboard securely lets the first registered account claim admin access. Aft
 
 - The anon key is intentionally safe to ship in the browser.
 - Never add a Supabase service-role key to `VITE_*` variables.
-- Public users can only select rows.
+- Public users can only read hourly winners whose release time has passed.
 - Only users listed in `admin_users` can modify data. The first-admin claim is serialized in the database and can only succeed while that table is empty.
 
 ## Verification

@@ -1,82 +1,91 @@
-import type { Hourly2DResult, Live2DData } from '../types/live2d'
-import { formatNumber } from '../utils/format'
+import type { Hourly2DResult } from '../types/live2d'
+import { formatDate } from '../utils/format'
+import { useLanguage } from '../context/LanguageContext'
 
 const HOURS = Array.from({ length: 13 }, (_, index) => index + 9)
 
 export default function Hourly2DBoard({
   date,
   results,
-  live,
+  showHero = true,
 }: {
   date: string
   results: Hourly2DResult[]
-  live: Live2DData
+  showHero?: boolean
 }) {
+  const { language, t } = useLanguage()
   const now = myanmarNow()
+  const latest = results
+    .filter((result) => date < now.date || (date === now.date && result.hour <= now.hour))
+    .sort((a, b) => b.hour - a.hour)[0]
 
   return (
-    <section>
-      <div className="mb-2 flex items-end justify-between">
-        <div>
-          <h2 className="text-sm font-semibold text-slate-200">Hourly winning numbers</h2>
-          <p className="text-[11px] text-slate-500">နာရီအလိုက် ၂D · 9 AM–9 PM</p>
+    <div className="space-y-4">
+      {showHero && (
+        <section className="overflow-hidden rounded-2xl bg-slate-900/90 text-center shadow-xl shadow-black/30 ring-1 ring-slate-700/70 backdrop-blur-md">
+          <div className="px-5 py-7">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">{t('latestWinner')}</p>
+            <p className="mt-1 text-xs text-slate-500">{formatDate(date, language)}</p>
+            <p className="py-5 text-8xl font-black tabular-nums tracking-wider text-brand-gold">
+              {latest?.number ?? '--'}
+            </p>
+            <p className="text-xs font-medium text-slate-400">
+              {latest ? `${t('releasedAt')} ${hourLabel(latest.hour)} MMT` : t('waitingFirst')}
+            </p>
+          </div>
+        </section>
+      )}
+
+      <section>
+        <div className="mb-2 flex items-end justify-between">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-200">
+              {date === now.date ? t('todayWinners') : t('winners')}
+            </h2>
+            <p className="text-[11px] text-slate-500">{t('hourly2D')}</p>
+          </div>
+          <span className="text-[10px] text-slate-500">{t('myanmarTime')}</span>
         </div>
-        <span className="text-[10px] text-slate-500">Myanmar time</span>
-      </div>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {HOURS.map((hour) => {
-          const captured = results.find((result) => result.hour === hour)
-          const apiDraw = live.draws.find((draw) => drawHour(draw.slot) === hour && draw.number)
-          const isCurrent = date === now.date && hour === now.hour
-          const isFuture = date > now.date || (date === now.date && hour > now.hour)
-          const currentLive = isCurrent && !captured && !apiDraw ? live : null
-          const number = captured?.number ?? apiDraw?.number ?? currentLive?.currentNumber ?? null
-          const setIndex = captured?.setIndex ?? apiDraw?.set ?? currentLive?.setIndex ?? null
-          const sourceLabel = captured
-            ? 'Captured'
-            : apiDraw?.state === 'final'
-              ? 'API final'
-              : apiDraw?.state === 'live'
-                ? 'API live'
-                : currentLive
-                  ? 'Live'
-                  : isFuture
-                    ? 'Upcoming'
-                    : 'No capture'
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {HOURS.map((hour) => {
+            const scheduledResult = results.find((item) => item.hour === hour)
+            const isReleased = date < now.date || (date === now.date && hour <= now.hour)
+            const result = isReleased ? scheduledResult : undefined
+            const isCurrent = date === now.date && hour === now.hour
+            const isFuture = date > now.date || (date === now.date && hour > now.hour)
 
-          return (
-            <div
-              key={hour}
-              className={`rounded-xl p-3 ring-1 ${
-                isCurrent
-                  ? 'bg-brand-gold/10 ring-brand-gold/40'
-                  : 'bg-surface-card ring-slate-700/50'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold text-slate-300">{hourLabel(hour)}</p>
-                <span className={`text-[8px] font-semibold uppercase ${
-                  captured || apiDraw?.state === 'final'
-                    ? 'text-brand-green'
-                    : currentLive || apiDraw?.state === 'live'
-                      ? 'text-brand-gold'
-                      : 'text-slate-600'
-                }`}>
-                  {sourceLabel}
-                </span>
+            return (
+              <div
+                key={hour}
+                className={`rounded-xl p-3 ring-1 ${
+                  isCurrent
+                    ? 'bg-brand-gold/10 ring-brand-gold/40'
+                    : 'bg-surface-card ring-slate-700/50'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-semibold text-slate-300">{hourLabel(hour)}</p>
+                  <span className={`text-[8px] font-semibold uppercase ${result ? 'text-brand-green' : 'text-slate-600'}`}>
+                    {result ? t('winner') : isFuture ? t('upcoming') : t('pending')}
+                  </span>
+                </div>
+                <p className={`mt-2 text-3xl font-black tabular-nums ${result ? 'text-brand-gold' : 'text-slate-700'}`}>
+                  {result?.number ?? '--'}
+                </p>
+                <p className="mt-1 text-[9px] text-slate-500">
+                  {result
+                    ? `${t('released')} ${hourLabel(hour)}`
+                    : isFuture
+                      ? `${t('scheduledFor')} ${hourLabel(hour)}`
+                      : t('notPublished')}
+                </p>
               </div>
-              <p className={`mt-2 text-3xl font-black tabular-nums ${number ? 'text-brand-gold' : 'text-slate-700'}`}>
-                {number ?? '--'}
-              </p>
-              <p className="mt-1 truncate text-[9px] text-slate-500">
-                {setIndex !== null ? `SET ${formatNumber(setIndex)}` : 'Waiting for snapshot'}
-              </p>
-            </div>
-          )
-        })}
-      </div>
-    </section>
+            )
+          })}
+        </div>
+      </section>
+    </div>
   )
 }
 
@@ -100,11 +109,4 @@ function hourLabel(hour: number): string {
   if (hour === 12) return '12 PM'
   if (hour > 12) return `${hour - 12} PM`
   return `${hour} AM`
-}
-
-function drawHour(slot: Live2DData['draws'][number]['slot']): number {
-  if (slot === '09:30') return 9
-  if (slot === '12:01') return 12
-  if (slot === '14:00') return 14
-  return 16
 }
