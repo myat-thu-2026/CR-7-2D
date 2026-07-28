@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import type { Hourly2DResult } from '../types/live2d'
 import { formatDate } from '../utils/format'
 import { useLanguage } from '../context/LanguageContext'
@@ -14,10 +15,12 @@ export default function Hourly2DBoard({
   showHero?: boolean
 }) {
   const { language, t } = useLanguage()
+  const minuteKey = useMinuteKey()
   const now = myanmarNow()
   const latest = results
     .filter((result) => date < now.date || (date === now.date && result.hour <= now.hour))
     .sort((a, b) => b.hour - a.hour)[0]
+  const nextUpcomingHour = date === now.date ? HOURS.find((hour) => hour > now.hour) : undefined
 
   return (
     <div className="space-y-4">
@@ -54,6 +57,8 @@ export default function Hourly2DBoard({
             const result = isReleased ? scheduledResult : undefined
             const isCurrent = date === now.date && hour === now.hour
             const isFuture = date > now.date || (date === now.date && hour > now.hour)
+            const isPreview = hour === nextUpcomingHour
+            const displayNumber = result?.number ?? (isPreview ? previewNumber(date, hour, minuteKey) : '--')
 
             return (
               <div
@@ -70,8 +75,13 @@ export default function Hourly2DBoard({
                     {result ? t('winner') : isFuture ? t('upcoming') : t('pending')}
                   </span>
                 </div>
-                <p className={`mt-2 text-3xl font-black tabular-nums ${result ? 'text-brand-gold' : 'text-slate-700'}`}>
-                  {result?.number ?? '--'}
+                <p
+                  key={isPreview ? minuteKey : 'published'}
+                  className={`mt-2 text-3xl font-black tabular-nums ${
+                    result ? 'text-slate-300' : isPreview ? 'text-brand-gold' : 'text-slate-700'
+                  } ${isPreview ? 'animate-random-update' : ''}`}
+                >
+                  {displayNumber}
                 </p>
                 <p className="mt-1 text-[9px] text-slate-500">
                   {result
@@ -87,6 +97,38 @@ export default function Hourly2DBoard({
       </section>
     </div>
   )
+}
+
+function useMinuteKey(): number {
+  const [minuteKey, setMinuteKey] = useState(() => Math.floor(Date.now() / 60_000))
+
+  useEffect(() => {
+    let interval = 0
+    const delay = 60_000 - (Date.now() % 60_000) + 50
+    const boundary = window.setTimeout(() => {
+      setMinuteKey(Math.floor(Date.now() / 60_000))
+      interval = window.setInterval(() => {
+        setMinuteKey(Math.floor(Date.now() / 60_000))
+      }, 60_000)
+    }, delay)
+
+    return () => {
+      window.clearTimeout(boundary)
+      window.clearInterval(interval)
+    }
+  }, [])
+
+  return minuteKey
+}
+
+function previewNumber(date: string, hour: number, minuteKey: number): string {
+  let seed = 0
+  for (const character of `${date}:${hour}`) {
+    seed = Math.imul(seed ^ character.charCodeAt(0), 0x45d9f3b)
+  }
+
+  const value = ((minuteKey * 37 + (seed >>> 0)) % 100 + 100) % 100
+  return String(value).padStart(2, '0')
 }
 
 function myanmarNow(): { date: string; hour: number } {

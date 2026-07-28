@@ -58,3 +58,32 @@ body {
 .animate-slide-up {
   animation: slide-up 0.4s ease-out forwards;
 }
+
+@keyframes random-update {
+  0% {
+    opacity: 0;
+    filter: blur(5px);
+    transform: translateY(-8px) scale(0.85);
+  }
+  60% {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(2px) scale(1.08);
+    text-shadow: 0 0 18px rgba(251, 191, 36, 0.65);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    text-shadow: none;
+  }
+}
+
+.animate-random-update {
+  animation: random-update 0.55s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-random-update {
+    animation: none;
+  }
+}
