@@ -1,5 +1,6 @@
-const CACHE_NAME = 'cr7-hourly-2d-v1'
-const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg', '/icon-192.png', '/icon-512.png']
+const CACHE_NAME = 'cr7-hourly-2d-v2'
+const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg', '/app-icon-192.png?v=2', '/app-icon-512.png?v=2']
+const DYNAMIC_MANIFEST = '/__dynamic_pwa_manifest__'
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)))
@@ -14,8 +15,34 @@ self.addEventListener('activate', (event) => {
   )
 })
 
+self.addEventListener('message', (event) => {
+  if (event.data?.type !== 'UPDATE_MANIFEST' || !event.data.manifest) return
+
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.put(
+        DYNAMIC_MANIFEST,
+        new Response(JSON.stringify(event.data.manifest), {
+          headers: {
+            'Content-Type': 'application/manifest+json',
+            'Cache-Control': 'no-cache',
+          },
+        }),
+      ))
+      .then(() => event.ports[0]?.postMessage({ updated: true })),
+  )
+})
+
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET' || new URL(event.request.url).origin !== self.location.origin) return
+  const url = new URL(event.request.url)
+  if (event.request.method !== 'GET' || url.origin !== self.location.origin) return
+
+  if (url.pathname === '/manifest.webmanifest') {
+    event.respondWith(
+      caches.match(DYNAMIC_MANIFEST).then((manifest) => manifest || fetch(event.request)),
+    )
+    return
+  }
 
   event.respondWith(
     fetch(event.request)

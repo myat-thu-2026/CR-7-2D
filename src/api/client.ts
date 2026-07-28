@@ -10,6 +10,8 @@ const DEFAULT_SETTINGS: SiteSettings = {
   accentColor: '#fbbf24',
   announcement: '',
   logoUrl: '',
+  pwaIcon192Url: '',
+  pwaIcon512Url: '',
   loadingBannerUrl: '',
   backgroundImageUrl: '',
   backgroundOverlay: 65,
@@ -58,6 +60,18 @@ export async function uploadImage(kind: UploadKind, file: File): Promise<string>
   const path = `${kind}/${crypto.randomUUID()}.${extension}`
   const { error } = await supabase.storage.from('assets').upload(path, file, {
     cacheControl: '3600',
+    upsert: false,
+  })
+  throwIfError(error)
+  return supabase.storage.from('assets').getPublicUrl(path).data.publicUrl
+}
+
+export async function uploadPwaIcon(file: Blob, size: 192 | 512): Promise<string> {
+  requireSupabaseConfig()
+  const path = `pwa/${crypto.randomUUID()}-${size}.png`
+  const { error } = await supabase.storage.from('assets').upload(path, file, {
+    cacheControl: '31536000',
+    contentType: 'image/png',
     upsert: false,
   })
   throwIfError(error)

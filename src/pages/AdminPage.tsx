@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { fetchSettings, saveSettings, uploadImage } from '../api/client'
+import { fetchSettings, mediaUrl, saveSettings, uploadImage, uploadPwaIcon } from '../api/client'
 import { fetchHourly2D, saveHourlySchedule } from '../api/hourly2d'
-import { useSettingsContext } from '../context/SettingsContext'
+import { useSettings, useSettingsContext } from '../context/SettingsContext'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
+import { createPwaIcons } from '../lib/pwa'
 import type { SiteSettings, UploadKind } from '../types/api'
 
 type Section = 'winning' | 'branding' | 'images' | 'contact'
@@ -61,6 +62,7 @@ export default function AdminPage() {
 }
 
 function Login() {
+  const siteSettings = useSettings()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -109,29 +111,31 @@ function Login() {
       <div className="grid w-full overflow-hidden rounded-2xl bg-surface-card shadow-2xl ring-1 ring-slate-700 md:grid-cols-[0.9fr_1.1fr]">
         <aside className="hidden flex-col justify-between border-r border-slate-700 bg-gradient-to-br from-slate-800 to-slate-900 p-8 md:flex lg:p-10">
           <div>
-            <LogoMark />
-            <h2 className="mt-6 text-3xl font-black leading-tight text-white">Site control center</h2>
+            <LogoMark logoUrl={siteSettings.logoUrl} appName={siteSettings.appName} />
+            <h2 className="mt-6 text-3xl font-black leading-tight text-white">{siteSettings.appName}</h2>
             <p className="mt-3 text-sm leading-6 text-slate-400">
-              Manage your public branding, images, announcements, colors, and contact details.
+              {siteSettings.appSubtitle}
             </p>
           </div>
           <div className="space-y-3">
-            <Feature text="Live results stay API-controlled" />
-            <Feature text="Admin-only site customization" />
-            <Feature text="Responsive on every device" />
+            <Feature text="Schedule 2D winning numbers hourly from 9 AM to 9 PM" />
+            <Feature text="Release each number automatically at its scheduled hour" />
+            <Feature text="Manage branding, app logo, colors, and contact details" />
           </div>
         </aside>
 
         <form onSubmit={submit} className="space-y-5 p-5 sm:p-8 lg:p-10">
           <div>
-            <div className="mb-4 md:hidden"><LogoMark /></div>
+            <div className="mb-4 md:hidden">
+              <LogoMark logoUrl={siteSettings.logoUrl} appName={siteSettings.appName} />
+            </div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400">Secure administration</p>
             <h1 className="mt-2 text-2xl font-bold text-white sm:text-3xl">
               {mode === 'setup' ? 'Create first admin' : 'Welcome back'}
             </h1>
             <p className="mt-2 text-sm leading-6 text-slate-400">
               {mode === 'setup'
-                ? 'Set up the owner account for site customization.'
+                ? 'Set up the owner account for hourly results and site management.'
                 : 'Sign in with your authorized administrator account.'}
             </p>
           </div>
@@ -199,7 +203,16 @@ function SiteDashboard({ email }: { email: string }) {
     try {
       const url = await uploadImage(kind, file)
       const key = imageKey(kind)
-      await persist({ ...settings, [key]: url }, `${imageLabel(kind)} updated`)
+      let next = { ...settings, [key]: url }
+      if (kind === 'logo') {
+        const { icon192, icon512 } = await createPwaIcons(file)
+        const [pwaIcon192Url, pwaIcon512Url] = await Promise.all([
+          uploadPwaIcon(icon192, 192),
+          uploadPwaIcon(icon512, 512),
+        ])
+        next = { ...next, pwaIcon192Url, pwaIcon512Url }
+      }
+      await persist(next, `${imageLabel(kind)} updated`)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Upload failed')
     } finally {
@@ -209,7 +222,12 @@ function SiteDashboard({ email }: { email: string }) {
 
   async function removeImage(kind: UploadKind) {
     if (!settings) return
-    await persist({ ...settings, [imageKey(kind)]: '' }, `${imageLabel(kind)} removed`)
+    const next = { ...settings, [imageKey(kind)]: '' }
+    if (kind === 'logo') {
+      next.pwaIcon192Url = ''
+      next.pwaIcon512Url = ''
+    }
+    await persist(next, `${imageLabel(kind)} removed`)
   }
 
   return (
@@ -471,7 +489,11 @@ function Panel({ title, description, children }: { title: string; description: s
   )
 }
 
-function LogoMark() {
+function LogoMark({ logoUrl, appName }: { logoUrl: string; appName: string }) {
+  const logo = mediaUrl(logoUrl)
+  if (logo) {
+    return <img src={logo} alt={`${appName} logo`} className="h-12 w-12 rounded-xl object-cover ring-1 ring-brand-gold/25" />
+  }
   return <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-brand-gold/10 text-xl font-black text-brand-gold ring-1 ring-brand-gold/25">2D</span>
 }
 

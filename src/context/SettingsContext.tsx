@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { fetchSettings } from '../api/client'
 import { supabase } from '../lib/supabase'
+import { syncPwaManifest } from '../lib/pwa'
 import type { SiteSettings } from '../types/api'
 
 const DEFAULT: SiteSettings = {
@@ -12,6 +13,8 @@ const DEFAULT: SiteSettings = {
   accentColor: '#fbbf24',
   announcement: '',
   logoUrl: '',
+  pwaIcon192Url: '',
+  pwaIcon512Url: '',
   loadingBannerUrl: '',
   backgroundImageUrl: '',
   backgroundOverlay: 65,
@@ -81,7 +84,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     // Keep browser tab title aligned with admin-configured app name.
     document.title = settings.appName || 'MM 2D3D Live'
-  }, [settings.appName])
+    void syncPwaManifest(settings)
+  }, [settings])
 
   return (
     <SettingsContext.Provider value={{ settings, ready, refreshSettings }}>

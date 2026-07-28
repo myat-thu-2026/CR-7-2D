@@ -7,6 +7,8 @@ export interface SiteSettings {
   accentColor: string
   announcement: string
   logoUrl: string
+  pwaIcon192Url: string
+  pwaIcon512Url: string
   loadingBannerUrl: string
   backgroundImageUrl: string
   backgroundOverlay: number
