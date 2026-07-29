@@ -21,19 +21,32 @@ export default function Hourly2DBoard({
     .filter((result) => date < now.date || (date === now.date && result.hour <= now.hour))
     .sort((a, b) => b.hour - a.hour)[0]
   const nextUpcomingHour = date === now.date ? HOURS.find((hour) => hour > now.hour) : undefined
+  const heroPreviewNumber =
+    nextUpcomingHour === undefined ? undefined : previewNumber(date, nextUpcomingHour, minuteKey)
 
   return (
     <div className="space-y-4">
       {showHero && (
         <section className="overflow-hidden rounded-2xl bg-slate-900/90 text-center shadow-xl shadow-black/30 ring-1 ring-slate-700/70 backdrop-blur-md">
           <div className="px-5 py-7">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">{t('latestWinner')}</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
+              {heroPreviewNumber ? t('upcoming') : t('latestWinner')}
+            </p>
             <p className="mt-1 text-xs text-slate-500">{formatDate(date, language)}</p>
-            <p className="py-5 text-8xl font-black tabular-nums tracking-wider text-brand-gold">
-              {latest?.number ?? '--'}
+            <p
+              key={heroPreviewNumber ? minuteKey : 'latest-winner'}
+              className={`py-5 text-8xl font-black tabular-nums tracking-wider ${
+                heroPreviewNumber ? 'animate-random-update text-brand-gold' : 'text-brand-gold'
+              }`}
+            >
+              {heroPreviewNumber ?? latest?.number ?? '--'}
             </p>
             <p className="text-xs font-medium text-slate-400">
-              {latest ? `${t('releasedAt')} ${hourLabel(latest.hour)} MMT` : t('waitingFirst')}
+              {nextUpcomingHour !== undefined
+                ? `${t('scheduledFor')} ${hourLabel(nextUpcomingHour)} MMT`
+                : latest
+                  ? `${t('releasedAt')} ${hourLabel(latest.hour)} MMT`
+                  : t('waitingFirst')}
             </p>
           </div>
         </section>

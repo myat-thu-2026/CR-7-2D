@@ -65,21 +65,33 @@ body {
     filter: blur(5px);
     transform: translateY(-8px) scale(0.85);
   }
-  60% {
+  22% {
     opacity: 1;
     filter: blur(0);
-    transform: translateY(2px) scale(1.08);
-    text-shadow: 0 0 18px rgba(251, 191, 36, 0.65);
+    transform: translateY(2px) scale(1.1);
+    text-shadow: 0 0 10px currentColor, 0 0 28px currentColor;
+  }
+  36% {
+    opacity: 0.3;
+    transform: translateY(0) scale(0.98);
+    text-shadow: none;
+  }
+  52% {
+    opacity: 1;
+    filter: brightness(1.8);
+    transform: translateY(0) scale(1.08);
+    text-shadow: 0 0 12px currentColor, 0 0 32px currentColor;
   }
   100% {
     opacity: 1;
+    filter: none;
     transform: translateY(0) scale(1);
     text-shadow: none;
   }
 }
 
 .animate-random-update {
-  animation: random-update 0.55s ease-out both;
+  animation: random-update 0.8s ease-out both;
 }
 
 @media (prefers-reduced-motion: reduce) {
