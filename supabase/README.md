@@ -18,6 +18,6 @@ Do not put the service-role key in this Vite application.
 
 ## Hourly winning numbers
 
-Use the **Winning** tab under `/admin` to schedule two-digit winners for each hour from 9 AM through 9 PM Myanmar time. No cron job or external 2D API is required.
+Use the **Winning** tab under `/admin` to schedule six two-digit winners at two-hour intervals from 9 AM through 7 PM Myanmar time. No cron job or external 2D API is required.
 
 Future rows are visible to administrators but protected from public queries by Row Level Security. Public clients poll every 30 seconds and reveal each number after its scheduled hour.

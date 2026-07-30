@@ -6,10 +6,9 @@ import { useSettings, useSettingsContext } from '../context/SettingsContext'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import { createPwaIcons } from '../lib/pwa'
 import type { SiteSettings, UploadKind } from '../types/api'
+import { SCHEDULE_HOURS } from '../constants/hourly2d'
 
 type Section = 'winning' | 'branding' | 'images' | 'contact'
-
-const SCHEDULE_HOURS = Array.from({ length: 13 }, (_, index) => index + 9)
 
 export default function AdminPage() {
   const [session, setSession] = useState<Session | null>(null)
@@ -118,7 +117,7 @@ function Login() {
             </p>
           </div>
           <div className="space-y-3">
-            <Feature text="Schedule 2D winning numbers hourly from 9 AM to 9 PM" />
+            <Feature text="Schedule six 2D winning numbers every two hours from 9 AM to 7 PM" />
             <Feature text="Release each number automatically at its scheduled hour" />
             <Feature text="Manage branding, app logo, colors, and contact details" />
           </div>
@@ -297,7 +296,11 @@ function WinningSchedule() {
     void fetchHourly2D(date)
       .then((results) => {
         if (!active) return
-        setNumbers(Object.fromEntries(results.map((result) => [result.hour, result.number])))
+        setNumbers(Object.fromEntries(
+          results
+            .filter((result) => SCHEDULE_HOURS.some((hour) => hour === result.hour))
+            .map((result) => [result.hour, result.number]),
+        ))
       })
       .catch((cause) => {
         if (active) setError(cause instanceof Error ? cause.message : 'Could not load schedule')
@@ -330,7 +333,7 @@ function WinningSchedule() {
     <form onSubmit={submit}>
       <Panel
         title="Hourly winning-number schedule"
-        description="Enter two-digit winners from 9 AM through 9 PM. Each number stays private until its Myanmar release hour."
+        description="Enter six two-digit winners at two-hour intervals from 9 AM through 7 PM. Each number stays private until its Myanmar release hour."
       >
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <Input label="Schedule date" type="date" value={date} onChange={setDate} required />

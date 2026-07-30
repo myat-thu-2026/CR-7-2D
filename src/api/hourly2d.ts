@@ -1,5 +1,6 @@
 import { requireSupabaseConfig, supabase } from '../lib/supabase'
 import type { Hourly2DResult } from '../types/live2d'
+import { isScheduleHour } from '../constants/hourly2d'
 
 function rowToHourly(row: Record<string, unknown>): Hourly2DResult {
   return {
@@ -50,8 +51,8 @@ export async function saveHourlySchedule(
     .map(([hour, number]) => ({ hour: Number(hour), number: number.trim() }))
     .filter((entry) => entry.number)
 
-  const invalid = entries.find((entry) => entry.hour < 9 || entry.hour > 21 || !/^\d{2}$/.test(entry.number))
-  if (invalid) throw new Error('Every winning number must contain exactly two digits.')
+  const invalid = entries.find((entry) => !isScheduleHour(entry.hour) || !/^\d{2}$/.test(entry.number))
+  if (invalid) throw new Error('Winning numbers must use a scheduled two-hour slot and contain exactly two digits.')
 
   const existing = await fetchHourly2D(date)
   const savedHours = new Set(entries.map((entry) => entry.hour))

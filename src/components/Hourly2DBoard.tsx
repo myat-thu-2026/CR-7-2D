@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Hourly2DResult } from '../types/live2d'
 import { formatDate } from '../utils/format'
 import { useLanguage } from '../context/LanguageContext'
-
-const HOURS = Array.from({ length: 13 }, (_, index) => index + 9)
+import { SCHEDULE_HOURS } from '../constants/hourly2d'
 
 export default function Hourly2DBoard({
   date,
@@ -20,7 +19,7 @@ export default function Hourly2DBoard({
   const latest = results
     .filter((result) => date < now.date || (date === now.date && result.hour <= now.hour))
     .sort((a, b) => b.hour - a.hour)[0]
-  const nextUpcomingHour = date === now.date ? HOURS.find((hour) => hour > now.hour) : undefined
+  const nextUpcomingHour = date === now.date ? SCHEDULE_HOURS.find((hour) => hour > now.hour) : undefined
   const heroPreviewNumber =
     nextUpcomingHour === undefined ? undefined : previewNumber(date, nextUpcomingHour, minuteKey)
 
@@ -64,7 +63,7 @@ export default function Hourly2DBoard({
         </div>
 
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {HOURS.map((hour) => {
+          {SCHEDULE_HOURS.map((hour) => {
             const scheduledResult = results.find((item) => item.hour === hour)
             const isReleased = date < now.date || (date === now.date && hour <= now.hour)
             const result = isReleased ? scheduledResult : undefined

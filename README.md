@@ -10,7 +10,7 @@ Admin ──winning schedule + site settings── Supabase
 Public visitor ───────────────────────── React app
 ```
 
-Administrators schedule one winning number per hour from 9 AM through 9 PM Myanmar time. Row Level Security keeps future winners private until their release hour.
+Administrators schedule six winning numbers at two-hour intervals from 9 AM through 7 PM Myanmar time. Row Level Security keeps future winners private until their release hour.
 
 ## MVP features
 
