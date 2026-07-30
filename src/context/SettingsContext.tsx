@@ -5,8 +5,8 @@ import { syncPwaManifest } from '../lib/pwa'
 import type { SiteSettings } from '../types/api'
 
 const DEFAULT: SiteSettings = {
-  appName: 'MM 2D3D Live',
-  appSubtitle: 'Myanmar Lottery Results',
+  appName: 'LIGE 2D',
+  appSubtitle: 'Myanmar 2D Winning Numbers',
   primaryColor: '#fbbf24',
   backgroundColor: '#0f172a',
   cardColor: '#1e293b',
@@ -83,7 +83,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     // Keep browser tab title aligned with admin-configured app name.
-    document.title = settings.appName || 'MM 2D3D Live'
+    document.title = settings.appName || 'LIGE 2D'
     void syncPwaManifest(settings)
   }, [settings])
 

@@ -2,8 +2,8 @@ import type { SiteSettings, UploadKind } from '../types/api'
 import { requireSupabaseConfig, supabase } from '../lib/supabase'
 
 const DEFAULT_SETTINGS: SiteSettings = {
-  appName: 'MM 2D3D Live',
-  appSubtitle: 'Myanmar Lottery Results',
+  appName: 'LIGE 2D',
+  appSubtitle: 'Myanmar 2D Winning Numbers',
   primaryColor: '#fbbf24',
   backgroundColor: '#0f172a',
   cardColor: '#1e293b',

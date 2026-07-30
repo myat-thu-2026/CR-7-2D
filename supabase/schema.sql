@@ -134,8 +134,8 @@ insert into public.kv_store (key, value)
 values (
   'settings',
   '{
-    "appName": "MM 2D3D Live",
-    "appSubtitle": "Myanmar Lottery Results",
+    "appName": "LIGE 2D",
+    "appSubtitle": "Myanmar 2D Winning Numbers",
     "primaryColor": "#fbbf24",
     "backgroundColor": "#0f172a",
     "cardColor": "#1e293b",

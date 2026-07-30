@@ -50,9 +50,9 @@ export async function syncPwaManifest(settings: SiteSettings): Promise<void> {
   if (!('serviceWorker' in navigator)) return
 
   const manifest = {
-    name: settings.appName || 'CR 7 Hourly 2D',
-    short_name: (settings.appName || 'CR 7').slice(0, 30),
-    description: settings.appSubtitle || 'Myanmar hourly 2D winning numbers',
+    name: settings.appName || 'LIGE 2D',
+    short_name: (settings.appName || 'LIGE 2D').slice(0, 30),
+    description: settings.appSubtitle || 'Myanmar 2D winning numbers',
     id: '/',
     start_url: '/',
     scope: '/',

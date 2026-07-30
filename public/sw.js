@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cr7-hourly-2d-v2'
+const CACHE_NAME = 'lige-2d-v3'
 const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg', '/app-icon-192.png?v=2', '/app-icon-512.png?v=2']
 const DYNAMIC_MANIFEST = '/__dynamic_pwa_manifest__'
 
