@@ -117,7 +117,7 @@ function Login() {
             </p>
           </div>
           <div className="space-y-3">
-            <Feature text="Schedule six 2D winning numbers every two hours from 9 AM to 7 PM" />
+            <Feature text="Schedule six 2D winning numbers every two hours from 10 AM to 8 PM" />
             <Feature text="Release each number automatically at its scheduled hour" />
             <Feature text="Manage branding, app logo, colors, and contact details" />
           </div>
@@ -333,7 +333,7 @@ function WinningSchedule() {
     <form onSubmit={submit}>
       <Panel
         title="Hourly winning-number schedule"
-        description="Enter six two-digit winners at two-hour intervals from 9 AM through 7 PM. Each number stays private until its Myanmar release hour."
+        description="Enter six two-digit winners at two-hour intervals from 10 AM through 8 PM. Each number stays private until its Myanmar release hour."
       >
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <Input label="Schedule date" type="date" value={date} onChange={setDate} required />
