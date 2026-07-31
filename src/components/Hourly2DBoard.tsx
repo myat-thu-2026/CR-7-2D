@@ -62,7 +62,7 @@ export default function Hourly2DBoard({
           <span className="text-[10px] text-slate-500">{t('myanmarTime')}</span>
         </div>
 
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <div className="grid gap-2">
           {SCHEDULE_HOURS.map((hour) => {
             const scheduledResult = results.find((item) => item.hour === hour)
             const isReleased = date < now.date || (date === now.date && hour <= now.hour)
@@ -75,33 +75,36 @@ export default function Hourly2DBoard({
             return (
               <div
                 key={hour}
-                className={`rounded-xl p-3 ring-1 ${
+                className={`grid min-h-24 grid-cols-[minmax(5rem,0.75fr)_auto_minmax(0,1.25fr)] items-center gap-4 rounded-xl px-4 py-3 ring-1 ${
                   isCurrent
                     ? 'bg-brand-gold/10 ring-brand-gold/40'
                     : 'bg-surface-card ring-slate-700/50'
                 }`}
               >
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold text-slate-300">{hourLabel(hour)}</p>
-                  <span className={`text-[8px] font-semibold uppercase ${result ? 'text-brand-green' : 'text-slate-600'}`}>
-                    {result ? t('winner') : isFuture ? t('upcoming') : t('pending')}
-                  </span>
-                </div>
                 <p
                   key={isPreview ? minuteKey : 'published'}
-                  className={`mt-2 text-3xl font-black tabular-nums ${
+                  className={`text-center text-3xl font-black tabular-nums ${
                     result ? 'text-slate-300' : isPreview ? 'text-brand-gold' : 'text-slate-700'
                   } ${isPreview ? 'animate-random-update' : ''}`}
                 >
                   {displayNumber}
                 </p>
-                <p className="mt-1 text-[9px] text-slate-500">
-                  {result
-                    ? `${t('released')} ${hourLabel(hour)}`
-                    : isFuture
-                      ? `${t('scheduledFor')} ${hourLabel(hour)}`
-                      : t('notPublished')}
-                </p>
+                <span className="h-14 w-px bg-slate-600" aria-hidden="true" />
+                <div className="grid gap-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-sm font-bold text-slate-300">{hourLabel(hour)}</p>
+                    <span className={`text-[9px] font-semibold uppercase ${result ? 'text-brand-green' : 'text-slate-500'}`}>
+                      {result ? t('winner') : isFuture ? t('upcoming') : t('pending')}
+                    </span>
+                  </div>
+                  <p className="border-t border-slate-700/70 pt-2 text-[9px] text-slate-500">
+                    {result
+                      ? `${t('released')} ${hourLabel(hour)}`
+                      : isFuture
+                        ? `${t('scheduledFor')} ${hourLabel(hour)}`
+                        : t('notPublished')}
+                  </p>
+                </div>
               </div>
             )
           })}
@@ -164,3 +167,4 @@ function hourLabel(hour: number): string {
   if (hour > 12) return `${hour - 12} PM`
   return `${hour} AM`
 }
+
