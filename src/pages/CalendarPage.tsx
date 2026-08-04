@@ -157,14 +157,14 @@ function CalendarDay({
       onClick={onSelect}
       className={`flex aspect-square flex-col items-center justify-center rounded-lg text-xs font-semibold transition-colors ${
         isSelected
-          ? 'bg-brand-gold text-black shadow-[0_0_12px_rgba(251,191,36,0.35)]'
+          ? 'bg-nav-active text-black shadow-[0_0_12px_rgba(251,191,36,0.35)]'
           : hasResults
             ? 'bg-white/14 text-white ring-1 ring-white/15 hover:bg-white/20'
             : 'bg-white/8 text-white/70 ring-1 ring-white/8 hover:bg-white/14 hover:text-white'
       }`}
     >
       {day.dayNum}
-      {hasResults && !isSelected && <span className="mt-0.5 block h-1 w-1 rounded-full bg-brand-gold" />}
+      {hasResults && !isSelected && <span className="mt-0.5 block h-1 w-1 rounded-full bg-nav-active" />}
     </button>
   )
 }
@@ -172,7 +172,7 @@ function CalendarDay({
 function StatCard({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl bg-black/75 px-3 py-3 text-center ring-1 ring-white/10 backdrop-blur-md">
-      <p className="text-lg font-bold text-brand-gold">{value}</p>
+      <p className="text-lg font-bold text-nav-active">{value}</p>
       <p className="text-[10px] text-white/50">{label}</p>
     </div>
   )
