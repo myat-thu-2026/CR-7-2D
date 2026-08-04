@@ -4,7 +4,7 @@ import Hourly2DBoard from '../components/Hourly2DBoard'
 import { useLanguage, type Language } from '../context/LanguageContext'
 import { useHourly2D } from '../hooks/useHourly2D'
 import type { Hourly2DResult } from '../types/live2d'
-import { formatDate } from '../utils/format'
+import { formatDate, formatMonthYear, WEEKDAY_LABELS } from '../utils/format'
 
 export default function CalendarPage() {
   const [selectedDate, setSelectedDate] = useState(todayMMT)
@@ -25,33 +25,41 @@ export default function CalendarPage() {
 
   return (
     <div className="space-y-4 animate-slide-up">
-      <div>
+      <div className="rounded-xl bg-black/45 px-3 py-2 ring-1 ring-white/10 backdrop-blur-sm">
         <h2 className="text-lg font-bold text-white">{t('historyTitle')}</h2>
-        <p className="text-xs text-slate-400">{t('historySubtitle')}</p>
+        <p className="text-xs text-white/60">{t('historySubtitle')}</p>
       </div>
 
       <MonthNavigator selectedDate={selectedDate} onChange={setSelectedDate} availableDates={dates} language={language} />
 
-      <div className="grid grid-cols-7 gap-1">
-        {(language === 'mm'
-          ? ['နွေ', 'လာ', 'ဂါ', 'ဟူး', 'ကြာ', 'သော', 'နေ']
-          : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-        ).map((day) => (
-          <div key={day} className="py-1 text-center text-[10px] font-medium text-slate-500">{day}</div>
-        ))}
-        {calendarDays.map((day, index) => (
-          <CalendarDay
-            key={index}
-            day={day}
-            isSelected={day.date === selectedDate}
-            hasResults={day.date ? dates.includes(day.date) : false}
-            onSelect={() => day.date && setSelectedDate(day.date)}
-          />
-        ))}
-      </div>
+      <section className="rounded-xl bg-black/75 p-3 ring-1 ring-white/10 backdrop-blur-md sm:p-4">
+        <div className="grid grid-cols-7 gap-1.5">
+          {WEEKDAY_LABELS[language].map((day) => (
+            <div
+              key={day}
+              className={
+                language === 'mm'
+                  ? 'flex min-h-[2.4rem] items-center justify-center px-0.5 py-1 text-center text-[7px] font-medium leading-[1.15] text-white/55 sm:text-[8px]'
+                  : 'py-1.5 text-center text-[10px] font-semibold uppercase tracking-wide text-white/55'
+              }
+            >
+              {day}
+            </div>
+          ))}
+          {calendarDays.map((day, index) => (
+            <CalendarDay
+              key={index}
+              day={day}
+              isSelected={day.date === selectedDate}
+              hasResults={day.date ? dates.includes(day.date) : false}
+              onSelect={() => day.date && setSelectedDate(day.date)}
+            />
+          ))}
+        </div>
+      </section>
 
       <section>
-        <h3 className="mb-3 text-sm font-semibold text-slate-300">
+        <h3 className="mb-3 rounded-lg bg-black/55 px-3 py-2 text-sm font-semibold text-white ring-1 ring-white/10 backdrop-blur-sm">
           {formatDate(selectedDate, language)}
         </h3>
         <Hourly2DBoard date={selectedDate} results={results} showHero={false} />
@@ -63,7 +71,7 @@ export default function CalendarPage() {
       </section>
 
       <section>
-        <h3 className="mb-3 text-sm font-semibold text-slate-300">{t('historyStats')}</h3>
+        <h3 className="mb-3 text-sm font-semibold text-white/80">{t('historyStats')}</h3>
         <div className="grid grid-cols-3 gap-2">
           <StatCard label={t('winners')} value={String(archive.length)} />
           <StatCard label={t('days')} value={String(dates.length)} />
@@ -108,6 +116,7 @@ function MonthNavigator({
   availableDates: string[]
   language: Language
 }) {
+  const { t } = useLanguage()
   const selected = new Date(`${selectedDate}T00:00:00`)
 
   function navigate(delta: number) {
@@ -120,12 +129,12 @@ function MonthNavigator({
   }
 
   return (
-    <div className="flex items-center justify-between rounded-xl bg-surface-card px-4 py-3 ring-1 ring-slate-700/50">
-      <button type="button" onClick={() => navigate(-1)} className="rounded-lg p-2 text-slate-400 hover:bg-surface-elevated hover:text-white" aria-label="Previous month">‹</button>
-      <span className="text-sm font-semibold text-slate-200">
-        {selected.toLocaleDateString(language === 'mm' ? 'my-MM' : 'en-US', { month: 'long', year: 'numeric' })}
+    <div className="flex items-center justify-between rounded-xl bg-black/75 px-4 py-3 ring-1 ring-white/10 backdrop-blur-md">
+      <button type="button" onClick={() => navigate(-1)} className="rounded-lg p-2 text-white/60 hover:bg-white/10 hover:text-white" aria-label={t('previousMonth')}>‹</button>
+      <span className="text-sm font-semibold text-white">
+        {formatMonthYear(selectedDate, language)}
       </span>
-      <button type="button" onClick={() => navigate(1)} className="rounded-lg p-2 text-slate-400 hover:bg-surface-elevated hover:text-white" aria-label="Next month">›</button>
+      <button type="button" onClick={() => navigate(1)} className="rounded-lg p-2 text-white/60 hover:bg-white/10 hover:text-white" aria-label={t('nextMonth')}>›</button>
     </div>
   )
 }
@@ -141,30 +150,30 @@ function CalendarDay({
   hasResults: boolean
   onSelect: () => void
 }) {
-  if (!day.dayNum) return <div className="aspect-square" />
+  if (!day.dayNum) return <div className="aspect-square rounded-lg bg-white/5" />
   return (
     <button
       type="button"
       onClick={onSelect}
-      className={`aspect-square rounded-lg text-xs font-medium transition-colors ${
+      className={`flex aspect-square flex-col items-center justify-center rounded-lg text-xs font-semibold transition-colors ${
         isSelected
-          ? 'bg-brand-gold text-surface'
+          ? 'bg-brand-gold text-black shadow-[0_0_12px_rgba(251,191,36,0.35)]'
           : hasResults
-            ? 'bg-surface-elevated/60 text-slate-200 hover:bg-surface-elevated'
-            : 'text-slate-500 hover:bg-surface-elevated/30'
+            ? 'bg-white/14 text-white ring-1 ring-white/15 hover:bg-white/20'
+            : 'bg-white/8 text-white/70 ring-1 ring-white/8 hover:bg-white/14 hover:text-white'
       }`}
     >
       {day.dayNum}
-      {hasResults && !isSelected && <span className="mx-auto mt-0.5 block h-1 w-1 rounded-full bg-brand-gold" />}
+      {hasResults && !isSelected && <span className="mt-0.5 block h-1 w-1 rounded-full bg-brand-gold" />}
     </button>
   )
 }
 
 function StatCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl bg-surface-card px-3 py-3 text-center ring-1 ring-slate-700/50">
+    <div className="rounded-xl bg-black/75 px-3 py-3 text-center ring-1 ring-white/10 backdrop-blur-md">
       <p className="text-lg font-bold text-brand-gold">{value}</p>
-      <p className="text-[10px] text-slate-500">{label}</p>
+      <p className="text-[10px] text-white/50">{label}</p>
     </div>
   )
 }

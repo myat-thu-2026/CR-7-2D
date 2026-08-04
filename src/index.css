@@ -5,7 +5,7 @@
   --color-brand-gold-dark: #d97706;
   --color-brand-red: #ef4444;
   --color-brand-green: #22c55e;
-  --color-surface: #0f172a;
+  --color-surface: #050505;
   --color-surface-card: #1e293b;
   --color-surface-elevated: #334155;
   --font-display: "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -42,12 +42,27 @@ body {
 }
 
 @keyframes number-glow {
-  0%, 100% { text-shadow: 0 0 20px rgba(251, 191, 36, 0.4); }
-  50% { text-shadow: 0 0 40px rgba(251, 191, 36, 0.8); }
+  0%, 100% { text-shadow: 0 0 20px rgba(255, 105, 180, 0.45); }
+  50% { text-shadow: 0 0 36px rgba(255, 105, 180, 0.85); }
 }
 
 .animate-number-glow {
   animation: number-glow 2s ease-in-out infinite;
+}
+
+@keyframes number-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-number-pop {
+  animation: number-pop 0.45s ease-out both;
 }
 
 @keyframes slide-up {
@@ -94,8 +109,182 @@ body {
   animation: random-update 0.8s ease-out both;
 }
 
+.buffalo-hero-card {
+  position: relative;
+  margin-bottom: 10px;
+  min-height: clamp(12rem, 38vw, 15rem);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: rgba(0, 0, 0, 0.75);
+}
+
+.buffalo-hero-card::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 140%;
+  aspect-ratio: 1;
+  background-image: conic-gradient(transparent, transparent, transparent, #ff69b4, #00ccff);
+  animation: hero-border-spin 5s linear infinite;
+}
+
+.buffalo-hero-card-mask {
+  position: absolute;
+  inset: 3px;
+  border-radius: calc(1rem - 3px);
+  background: rgba(8, 8, 12, 0.96);
+  z-index: 1;
+}
+
+.buffalo-hero-card-content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  width: 100%;
+  min-height: clamp(12rem, 38vw, 15rem);
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 2rem 1rem 2.25rem;
+}
+
+@keyframes hero-border-spin {
+  0% {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+.buffalo-results-grid {
+  margin-top: 0;
+}
+
+.buffalo-hero-number {
+  margin: 0;
+  padding-block: 0.35rem;
+  font-size: clamp(5rem, 24vw, 7.5rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  color: var(--color-primary, #fbbf24);
+  -webkit-text-stroke: 5px #111;
+  paint-order: stroke fill;
+  text-shadow:
+    0 3px 0 #000,
+    0 8px 22px rgba(0, 0, 0, 0.55);
+}
+
+.buffalo-plaque {
+  min-height: 5.6rem;
+  padding-right: 1.7rem;
+}
+
+.buffalo-plaque-face {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 5.6rem;
+  padding: 0.55rem 2.4rem 0.55rem 0.7rem;
+  border-radius: 0.65rem;
+  background:
+    linear-gradient(145deg, rgba(255, 245, 200, 0.55) 0%, transparent 28%),
+    linear-gradient(180deg, #f6e7a1 0%, #e0b84a 28%, #c9971a 58%, #9a6d0d 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -2px 4px rgba(80, 45, 0, 0.35),
+    0 6px 14px rgba(0, 0, 0, 0.45);
+  border: 1.5px solid #f2d56a;
+}
+
+.buffalo-plaque-current .buffalo-plaque-face {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    inset 0 -2px 4px rgba(80, 45, 0, 0.35),
+    0 0 0 2px rgba(255, 214, 102, 0.55),
+    0 8px 18px rgba(0, 0, 0, 0.5);
+}
+
+.buffalo-plaque-preview .buffalo-plaque-face {
+  animation: plaque-pulse 1.8s ease-in-out infinite;
+}
+
+.buffalo-plaque-time {
+  margin: 0.35rem 0 0;
+  max-width: 100%;
+  font-size: 0.58rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: rgba(20, 12, 0, 0.88);
+  text-align: center;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+@media (min-width: 380px) {
+  .buffalo-plaque-time {
+    font-size: 0.62rem;
+  }
+}
+
+.buffalo-plaque-number {
+  margin: 0;
+  display: flex;
+  justify-content: center;
+  gap: 0.05em;
+  font-size: clamp(2.35rem, 11vw, 2.9rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: 0.02em;
+}
+
+.buffalo-digit {
+  display: inline-block;
+  -webkit-text-stroke: 3px #111;
+  paint-order: stroke fill;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+
+.buffalo-plaque-emblem {
+  position: absolute;
+  right: -0.15rem;
+  top: 50%;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.35rem;
+  height: 3.35rem;
+  padding: 0.12rem;
+  border-radius: 0.55rem;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.92);
+  transform: translateY(-50%);
+  box-shadow: 0 3px 5px rgba(0, 0, 0, 0.55);
+}
+
+.buffalo-plaque-emblem-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+@keyframes plaque-pulse {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.12); }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-random-update {
+  .animate-random-update,
+  .animate-number-pop,
+  .buffalo-plaque-preview .buffalo-plaque-face,
+  .buffalo-hero-card::after {
     animation: none;
   }
 }

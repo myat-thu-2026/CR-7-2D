@@ -10,15 +10,15 @@ export default function HomePage() {
   const settings = useSettings()
 
   return (
-    <div className="space-y-5 animate-slide-up">
+    <div className="space-y-4 animate-slide-up">
       {settings.announcement && (
-        <div className="rounded-xl bg-brand-gold/10 px-4 py-3 text-sm text-brand-gold ring-1 ring-brand-gold/30">
+        <div className="rounded-lg bg-black/55 px-3 py-2 text-sm text-brand-gold ring-1 ring-brand-gold/35 backdrop-blur-sm">
           {settings.announcement}
         </div>
       )}
 
       <Hourly2DBoard date={date} results={results} />
-      {error && <p className="rounded-lg bg-brand-red/10 px-3 py-2 text-xs text-brand-red">{error}</p>}
+      {error && <p className="rounded-lg bg-brand-red/15 px-3 py-2 text-xs text-brand-red ring-1 ring-brand-red/30">{error}</p>}
 
       <ContactSection settings={settings} />
     </div>
@@ -44,15 +44,21 @@ function ContactSection({ settings }: { settings: SiteSettings }) {
   if (!contacts.length) return null
 
   return (
-    <section className="rounded-xl bg-surface-card/40 p-4 ring-1 ring-slate-700/30">
+    <section className="rounded-xl bg-black/45 p-4 ring-1 ring-white/10 backdrop-blur-sm">
       <div className="mb-2 flex items-baseline gap-2">
-        <h3 className="text-sm font-semibold text-slate-200">{t('contactUs')}</h3>
+        <h3 className="text-sm font-semibold text-white">{t('contactUs')}</h3>
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
         {contacts.map((contact) => (
-          <a key={contact.label} href={contact.href} target={contact.href.startsWith('http') ? '_blank' : undefined} rel="noreferrer" className="rounded-lg bg-surface-elevated/50 px-3 py-2 hover:bg-surface-elevated">
-            <p className="text-[10px] uppercase tracking-wide text-slate-500">{contact.label}</p>
-            <p className="truncate text-sm font-medium text-slate-200">{contact.value}</p>
+          <a
+            key={contact.label}
+            href={contact.href}
+            target={contact.href.startsWith('http') ? '_blank' : undefined}
+            rel="noreferrer"
+            className="rounded-lg bg-white/5 px-3 py-2 hover:bg-white/10"
+          >
+            <p className="text-[10px] uppercase tracking-wide text-white/50">{contact.label}</p>
+            <p className="truncate text-sm font-medium text-white">{contact.value}</p>
           </a>
         ))}
       </div>

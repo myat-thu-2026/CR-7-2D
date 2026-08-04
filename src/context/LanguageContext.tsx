@@ -42,6 +42,12 @@ const en = {
   noHolidayDraws: 'No draws on public holidays',
   drawDay: 'Draw day',
   language: 'Language',
+  update: 'Update',
+  am: 'AM',
+  pm: 'PM',
+  loading: 'Loading…',
+  previousMonth: 'Previous month',
+  nextMonth: 'Next month',
 } as const
 
 type TranslationKey = keyof typeof en
@@ -86,6 +92,12 @@ const mm: Record<TranslationKey, string> = {
   noHolidayDraws: 'ရုံးပိတ်ရက်များတွင် ဂဏန်းမထွက်ပါ',
   drawDay: 'ထွက်ရက်',
   language: 'ဘာသာစကား',
+  update: 'အပ်ဒိတ်',
+  am: 'နံနက်',
+  pm: 'ညနေ',
+  loading: 'ခဏစောင့်ပါ…',
+  previousMonth: 'ယခင်လ',
+  nextMonth: 'နောက်လ',
 }
 
 interface LanguageContextValue {

@@ -1,8 +1,17 @@
 import { useEffect, useState } from 'react'
 import type { Hourly2DResult } from '../types/live2d'
-import { formatDate } from '../utils/format'
 import { useLanguage } from '../context/LanguageContext'
 import { SCHEDULE_HOURS } from '../constants/hourly2d'
+import { formatHourLabel, formatUpdateStamp } from '../utils/format'
+
+const DIGIT_COLORS = [
+  '#7CFC98', // mint green
+  '#5AD4FF', // sky blue
+  '#FF6BB5', // hot pink
+  '#FFE566', // yellow
+  '#FF8A5B', // coral
+  '#B8FF66', // lime
+] as const
 
 export default function Hourly2DBoard({
   date,
@@ -22,95 +31,127 @@ export default function Hourly2DBoard({
   const nextUpcomingHour = date === now.date ? SCHEDULE_HOURS.find((hour) => hour > now.hour) : undefined
   const heroPreviewNumber =
     nextUpcomingHour === undefined ? undefined : previewNumber(date, nextUpcomingHour, minuteKey)
+  const heroNumber = heroPreviewNumber ?? latest?.number ?? '--'
+  const updateStamp = formatUpdateStamp(latest?.capturedAt, language)
 
   return (
-    <div className="space-y-4">
+    <div>
       {showHero && (
-        <section className="overflow-hidden rounded-2xl bg-slate-900/90 text-center shadow-xl shadow-black/30 ring-1 ring-slate-700/70 backdrop-blur-md">
-          <div className="px-5 py-7">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
-              {heroPreviewNumber ? t('upcoming') : t('latestWinner')}
-            </p>
-            <p className="mt-1 text-xs text-slate-500">{formatDate(date, language)}</p>
+        <section className="buffalo-hero-card">
+          <span className="buffalo-hero-card-mask" aria-hidden="true" />
+          <div className="buffalo-hero-card-content text-center">
             <p
-              key={heroPreviewNumber ? minuteKey : 'latest-winner'}
-              className={`py-5 text-8xl font-black tabular-nums tracking-wider ${
-                heroPreviewNumber ? 'animate-random-update text-brand-gold' : 'text-brand-gold'
-              }`}
+              key={heroPreviewNumber ? minuteKey : `latest-${heroNumber}`}
+              className={`buffalo-hero-number ${heroPreviewNumber ? 'animate-random-update' : 'animate-number-pop'}`}
+              aria-label={heroPreviewNumber ? t('upcoming') : t('latestWinner')}
             >
-              {heroPreviewNumber ?? latest?.number ?? '--'}
+              {heroNumber}
             </p>
-            <p className="text-xs font-medium text-slate-400">
-              {nextUpcomingHour !== undefined
-                ? `${t('scheduledFor')} ${hourLabel(nextUpcomingHour)} MMT`
-                : latest
-                  ? `${t('releasedAt')} ${hourLabel(latest.hour)} MMT`
-                  : t('waitingFirst')}
-            </p>
+            <div className="mx-auto mt-3 flex max-w-md items-center justify-center gap-2 rounded-md bg-black/55 px-3 py-1.5 backdrop-blur-sm">
+              <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-green shadow-[0_0_10px_rgba(34,197,94,0.55)]">
+                <CheckIcon />
+              </span>
+              <p className="text-[12px] font-semibold tracking-wide text-white drop-shadow">
+                {t('update')} : {updateStamp}
+              </p>
+            </div>
           </div>
         </section>
       )}
 
-      <section>
-        <div className="mb-2 flex items-end justify-between">
-          <div>
-            <h2 className="text-sm font-semibold text-slate-200">
-              {date === now.date ? t('todayWinners') : t('winners')}
-            </h2>
-            <p className="text-[11px] text-slate-500">{t('hourly2D')}</p>
-          </div>
-          <span className="text-[10px] text-slate-500">{t('myanmarTime')}</span>
-        </div>
+      <section className="buffalo-results-grid grid grid-cols-2 gap-2.5 sm:gap-3">
+        {SCHEDULE_HOURS.map((hour, index) => {
+          const scheduledResult = results.find((item) => item.hour === hour)
+          const isReleased = date < now.date || (date === now.date && hour <= now.hour)
+          const result = isReleased ? scheduledResult : undefined
+          const isPreview = hour === nextUpcomingHour
+          const displayNumber = result?.number ?? (isPreview ? previewNumber(date, hour, minuteKey) : '--')
+          const isCurrent = Boolean(result && latest && result.hour === latest.hour && result.number === latest.number)
 
-        <div className="grid gap-2">
-          {SCHEDULE_HOURS.map((hour) => {
-            const scheduledResult = results.find((item) => item.hour === hour)
-            const isReleased = date < now.date || (date === now.date && hour <= now.hour)
-            const result = isReleased ? scheduledResult : undefined
-            const isCurrent = date === now.date && hour === now.hour
-            const isFuture = date > now.date || (date === now.date && hour > now.hour)
-            const isPreview = hour === nextUpcomingHour
-            const displayNumber = result?.number ?? (isPreview ? previewNumber(date, hour, minuteKey) : '--')
-
-            return (
-              <div
-                key={hour}
-                className={`grid min-h-24 grid-cols-[minmax(5rem,0.75fr)_auto_minmax(0,1.25fr)] items-center gap-4 rounded-xl px-4 py-3 ring-1 ${
-                  isCurrent
-                    ? 'bg-brand-gold/10 ring-brand-gold/40'
-                    : 'bg-surface-card ring-slate-700/50'
-                }`}
-              >
-                <p
-                  key={isPreview ? minuteKey : 'published'}
-                  className={`text-center text-3xl font-black tabular-nums ${
-                    result ? 'text-slate-300' : isPreview ? 'text-brand-gold' : 'text-slate-700'
-                  } ${isPreview ? 'animate-random-update' : ''}`}
-                >
-                  {displayNumber}
-                </p>
-                <span className="h-14 w-px bg-slate-600" aria-hidden="true" />
-                <div className="grid gap-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-sm font-bold text-slate-300">{hourLabel(hour)}</p>
-                    <span className={`text-[9px] font-semibold uppercase ${result ? 'text-brand-green' : 'text-slate-500'}`}>
-                      {result ? t('winner') : isFuture ? t('upcoming') : t('pending')}
-                    </span>
-                  </div>
-                  <p className="border-t border-slate-700/70 pt-2 text-[9px] text-slate-500">
-                    {result
-                      ? `${t('released')} ${hourLabel(hour)}`
-                      : isFuture
-                        ? `${t('scheduledFor')} ${hourLabel(hour)}`
-                        : t('notPublished')}
-                  </p>
-                </div>
-              </div>
-            )
-          })}
-        </div>
+          return (
+            <ResultPlaque
+              key={hour}
+              hour={hour}
+              number={displayNumber}
+              colorSeed={index}
+              isPreview={isPreview}
+              isCurrent={isCurrent}
+              minuteKey={minuteKey}
+              status={result ? t('winner') : isPreview ? t('upcoming') : t('pending')}
+            />
+          )
+        })}
       </section>
     </div>
+  )
+}
+
+function ResultPlaque({
+  hour,
+  number,
+  colorSeed,
+  isPreview,
+  isCurrent,
+  minuteKey,
+  status,
+}: {
+  hour: number
+  number: string
+  colorSeed: number
+  isPreview: boolean
+  isCurrent: boolean
+  minuteKey: number
+  status: string
+}) {
+  const { language } = useLanguage()
+  const digits = number.padStart(2, ' ').slice(-2).split('')
+  const timeLabel = formatHourLabel(hour, language)
+
+  return (
+    <article
+      className={`buffalo-plaque relative overflow-visible ${isCurrent ? 'buffalo-plaque-current' : ''} ${
+        isPreview ? 'buffalo-plaque-preview' : ''
+      }`}
+      aria-label={`${timeLabel} ${status} ${number}`}
+    >
+      <div className="buffalo-plaque-face">
+        <p
+          key={isPreview ? minuteKey : `pub-${number}`}
+          className={`buffalo-plaque-number ${isPreview ? 'animate-random-update' : ''}`}
+        >
+          {digits.map((digit, index) => (
+            <span
+              key={`${index}-${digit}`}
+              className="buffalo-digit"
+              style={{
+                color:
+                  digit === ' ' || digit === '-'
+                    ? 'rgba(0,0,0,0.35)'
+                    : DIGIT_COLORS[(colorSeed * 2 + index + Number(digit || 0)) % DIGIT_COLORS.length],
+              }}
+            >
+              {digit === ' ' ? '-' : digit}
+            </span>
+          ))}
+        </p>
+        <p className="buffalo-plaque-time">{timeLabel}</p>
+      </div>
+      <span className="buffalo-plaque-emblem pointer-events-none select-none" aria-hidden="true">
+        <img src="/buffalo-emblem.png" alt="" className="buffalo-plaque-emblem-img" />
+      </span>
+    </article>
+  )
+}
+
+function CheckIcon() {
+  return (
+    <svg className="h-3 w-3 text-white" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+      <path
+        fillRule="evenodd"
+        d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z"
+        clipRule="evenodd"
+      />
+    </svg>
   )
 }
 
@@ -161,10 +202,3 @@ function myanmarNow(): { date: string; hour: number } {
     hour: Number(value('hour')),
   }
 }
-
-function hourLabel(hour: number): string {
-  if (hour === 12) return '12 PM'
-  if (hour > 12) return `${hour - 12} PM`
-  return `${hour} AM`
-}
-

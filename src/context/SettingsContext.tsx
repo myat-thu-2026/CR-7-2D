@@ -5,10 +5,10 @@ import { syncPwaManifest } from '../lib/pwa'
 import type { SiteSettings } from '../types/api'
 
 const DEFAULT: SiteSettings = {
-  appName: 'LIGE 2D',
+  appName: 'Buffalo 2D',
   appSubtitle: 'Myanmar 2D Winning Numbers',
   primaryColor: '#fbbf24',
-  backgroundColor: '#0f172a',
+  backgroundColor: '#050505',
   cardColor: '#1e293b',
   accentColor: '#fbbf24',
   announcement: '',
@@ -16,8 +16,8 @@ const DEFAULT: SiteSettings = {
   pwaIcon192Url: '',
   pwaIcon512Url: '',
   loadingBannerUrl: '',
-  backgroundImageUrl: '',
-  backgroundOverlay: 65,
+  backgroundImageUrl: '/buffalo-bg.png',
+  backgroundOverlay: 28,
   contactPhone: '',
   contactEmail: '',
   contactTelegram: '',
@@ -83,7 +83,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     // Keep browser tab title aligned with admin-configured app name.
-    document.title = settings.appName || 'LIGE 2D'
+    document.title = settings.appName || 'Buffalo 2D'
     void syncPwaManifest(settings)
   }, [settings])
 

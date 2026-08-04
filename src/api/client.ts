@@ -2,10 +2,10 @@ import type { SiteSettings, UploadKind } from '../types/api'
 import { requireSupabaseConfig, supabase } from '../lib/supabase'
 
 const DEFAULT_SETTINGS: SiteSettings = {
-  appName: 'LIGE 2D',
+  appName: 'Buffalo 2D',
   appSubtitle: 'Myanmar 2D Winning Numbers',
   primaryColor: '#fbbf24',
-  backgroundColor: '#0f172a',
+  backgroundColor: '#050505',
   cardColor: '#1e293b',
   accentColor: '#fbbf24',
   announcement: '',
@@ -13,8 +13,8 @@ const DEFAULT_SETTINGS: SiteSettings = {
   pwaIcon192Url: '',
   pwaIcon512Url: '',
   loadingBannerUrl: '',
-  backgroundImageUrl: '',
-  backgroundOverlay: 65,
+  backgroundImageUrl: '/buffalo-bg.png',
+  backgroundOverlay: 28,
   contactPhone: '',
   contactEmail: '',
   contactTelegram: '',

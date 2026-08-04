@@ -8,6 +8,13 @@ const EN_MONTHS = [
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ]
 
+const MM_DAY_PERIOD = { am: 'နံနက်', pm: 'ညနေ' } as const
+
+export const WEEKDAY_LABELS = {
+  en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+  mm: ['တနင်္ဂနွေ', 'တနင်္လာ', 'အင်္ဂါ', 'ဗုဒ္ဓဟူး', 'ကြာသပတေး', 'သောကြာ', 'စနေ'],
+} as const
+
 export function formatDate(dateStr: string, locale: 'en' | 'mm' = 'en'): string {
   const d = new Date(dateStr + 'T00:00:00')
   const day = d.getDate()
@@ -18,6 +25,63 @@ export function formatDate(dateStr: string, locale: 'en' | 'mm' = 'en'): string 
     return `${day} ${MM_MONTHS[month]} ${year}`
   }
   return `${day} ${EN_MONTHS[month]} ${year}`
+}
+
+export function formatMonthYear(dateStr: string, locale: 'en' | 'mm' = 'en'): string {
+  const d = new Date(dateStr + 'T00:00:00')
+  const month = d.getMonth()
+  const year = d.getFullYear()
+
+  if (locale === 'mm') {
+    return `${MM_MONTHS[month]} ${year}`
+  }
+  return d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+}
+
+export function formatHourLabel(hour: number, locale: 'en' | 'mm' = 'en'): string {
+  const clockHour = hour === 12 ? 12 : hour > 12 ? hour - 12 : hour
+
+  if (locale === 'mm') {
+    if (hour < 12) return `နံနက် ${clockHour} နာရီပေါက်ဂဏန်း`
+    if (hour === 12) return `နေ့လယ် ${clockHour} နာရီပေါက်ဂဏန်း`
+    return `ညနေ ${clockHour} နာရီပေါက်ဂဏန်း`
+  }
+
+  if (hour < 12) return `${clockHour} AM Winning Number`
+  if (hour === 12) return `${clockHour} PM Winning Number`
+  return `${clockHour} PM Winning Number`
+}
+
+export function formatUpdateStamp(
+  releasedAt: string | undefined,
+  locale: 'en' | 'mm' = 'en',
+): string {
+  const date = releasedAt ? new Date(releasedAt) : new Date()
+  const target = Number.isNaN(date.getTime()) ? new Date() : date
+
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Yangon',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: true,
+  }).formatToParts(target)
+
+  const value = (type: string) => parts.find((part) => part.type === type)?.value ?? ''
+  const isPm = value('dayPeriod').toLowerCase() === 'pm'
+  const period =
+    locale === 'mm'
+      ? isPm
+        ? MM_DAY_PERIOD.pm
+        : MM_DAY_PERIOD.am
+      : isPm
+        ? 'P.M.'
+        : 'A.M.'
+
+  return `${value('year')}-${value('month')}-${value('day')} ${value('hour')}:${value('minute')}:${value('second')} ${period}`
 }
 
 export function formatTime(isoStr: string): string {
