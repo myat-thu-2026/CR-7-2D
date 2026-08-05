@@ -42,14 +42,19 @@ export function formatHourLabel(hour: number, locale: 'en' | 'mm' = 'en'): strin
   const clockHour = hour === 12 ? 12 : hour > 12 ? hour - 12 : hour
 
   if (locale === 'mm') {
-    if (hour < 12) return `နံနက် ${clockHour} နာရီပေါက်ဂဏန်း`
-    if (hour === 12) return `နေ့လယ် ${clockHour} နာရီပေါက်ဂဏန်း`
-    return `ညနေ ${clockHour} နာရီပေါက်ဂဏန်း`
+    if (hour < 12) return `နံနက် ${clockHour}:၃၀ နာရီပေါက်ဂဏန်း`
+    if (hour === 12) return `နေ့လယ် ${clockHour}:၃၀ နာရီပေါက်ဂဏန်း`
+    return `ညနေ ${clockHour}:၃၀ နာရီပေါက်ဂဏန်း`
   }
 
-  if (hour < 12) return `${clockHour} AM Winning Number`
-  if (hour === 12) return `${clockHour} PM Winning Number`
-  return `${clockHour} PM Winning Number`
+  if (hour < 12) return `${clockHour}:30 AM Winning Number`
+  return `${clockHour}:30 PM Winning Number`
+}
+
+export function formatScheduleTime(hour: number): string {
+  const clockHour = hour === 12 ? 12 : hour > 12 ? hour - 12 : hour
+  const suffix = hour >= 12 ? 'PM' : 'AM'
+  return `${clockHour}:30 ${suffix}`
 }
 
 export function formatUpdateStamp(

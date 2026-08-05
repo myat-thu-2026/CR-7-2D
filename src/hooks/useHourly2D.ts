@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { fetchHourly2D } from '../api/hourly2d'
+import { msUntilNextScheduleRelease } from '../constants/hourly2d'
 import { supabase } from '../lib/supabase'
 import type { Hourly2DResult } from '../types/live2d'
 
@@ -24,25 +25,16 @@ export function useHourly2D(date: string | undefined) {
     let boundaryTimer = 0
     let boundaryRetry = 0
 
-    const scheduleHourBoundary = () => {
-      const now = new Date()
-      const parts = new Intl.DateTimeFormat('en-US', {
-        timeZone: 'Asia/Yangon',
-        minute: '2-digit',
-        second: '2-digit',
-        hour12: false,
-      }).formatToParts(now)
-      const value = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? 0)
-      const elapsedMs = (value('minute') * 60 + value('second')) * 1_000 + now.getMilliseconds()
-      const delayMs = 60 * 60 * 1_000 - elapsedMs + 250
+    const scheduleReleaseBoundary = () => {
+      const delayMs = msUntilNextScheduleRelease()
 
       boundaryTimer = window.setTimeout(() => {
         void refresh()
         boundaryRetry = window.setTimeout(() => void refresh(), 2_000)
-        scheduleHourBoundary()
+        scheduleReleaseBoundary()
       }, delayMs)
     }
-    scheduleHourBoundary()
+    scheduleReleaseBoundary()
 
     const channel = supabase
       .channel(`hourly-2d-${date}`)

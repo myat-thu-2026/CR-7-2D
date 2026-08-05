@@ -52,7 +52,7 @@ export async function saveHourlySchedule(
     .filter((entry) => entry.number)
 
   const invalid = entries.find((entry) => !isScheduleHour(entry.hour) || !/^\d{2}$/.test(entry.number))
-  if (invalid) throw new Error('Winning numbers must use a scheduled two-hour slot and contain exactly two digits.')
+  if (invalid) throw new Error('Winning numbers must use a scheduled slot and contain exactly two digits.')
 
   const existing = await fetchHourly2D(date)
   const savedHours = new Set(entries.map((entry) => entry.hour))

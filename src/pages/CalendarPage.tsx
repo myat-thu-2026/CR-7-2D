@@ -4,6 +4,7 @@ import Hourly2DBoard from '../components/Hourly2DBoard'
 import { useLanguage, type Language } from '../context/LanguageContext'
 import { useHourly2D } from '../hooks/useHourly2D'
 import type { Hourly2DResult } from '../types/live2d'
+import { isScheduleSlotReleased, myanmarNow } from '../constants/hourly2d'
 import { formatDate, formatMonthYear, WEEKDAY_LABELS } from '../utils/format'
 
 export default function CalendarPage() {
@@ -190,22 +191,5 @@ function todayMMT(): string {
 }
 
 function isResultReleased(result: Hourly2DResult): boolean {
-  const now = myanmarDateAndHour()
-  return result.date < now.date || (result.date === now.date && result.hour <= now.hour)
-}
-
-function myanmarDateAndHour(): { date: string; hour: number } {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Yangon',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(new Date())
-  const value = (type: string) => parts.find((part) => part.type === type)?.value ?? ''
-  return {
-    date: `${value('year')}-${value('month')}-${value('day')}`,
-    hour: Number(value('hour')),
-  }
+  return isScheduleSlotReleased(result.hour, myanmarNow(), result.date)
 }

@@ -7,6 +7,7 @@ import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import { createPwaIcons } from '../lib/pwa'
 import type { SiteSettings, UploadKind } from '../types/api'
 import { SCHEDULE_HOURS } from '../constants/hourly2d'
+import { formatScheduleTime } from '../utils/format'
 
 type Section = 'winning' | 'branding' | 'images' | 'contact'
 
@@ -117,8 +118,8 @@ function Login() {
             </p>
           </div>
           <div className="space-y-3">
-            <Feature text="Schedule six 2D winning numbers every two hours from 10 AM to 8 PM" />
-            <Feature text="Release each number automatically at its scheduled hour" />
+            <Feature text="Schedule six 2D winning numbers every two hours from 10:30 AM to 8:30 PM" />
+            <Feature text="Release each number automatically at its scheduled time (10:30 AM–8:30 PM)" />
             <Feature text="Manage branding, app logo, colors, and contact details" />
           </div>
         </aside>
@@ -333,7 +334,7 @@ function WinningSchedule() {
     <form onSubmit={submit}>
       <Panel
         title="Hourly winning-number schedule"
-        description="Enter six two-digit winners at two-hour intervals from 10 AM through 8 PM. Each number stays private until its Myanmar release hour."
+        description="Enter six two-digit winners at two-hour intervals from 10:30 AM through 8:30 PM. Each number stays private until its Myanmar release time."
       >
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <Input label="Schedule date" type="date" value={date} onChange={setDate} required />
@@ -347,7 +348,7 @@ function WinningSchedule() {
             {SCHEDULE_HOURS.map((hour) => (
               <label key={hour} className="rounded-xl bg-surface-elevated/40 p-3 text-xs text-slate-400 ring-1 ring-slate-700">
                 <span className="flex items-center justify-between">
-                  <span className="font-semibold text-slate-200">{hourLabel(hour)}</span>
+                  <span className="font-semibold text-slate-200">{formatScheduleTime(hour)}</span>
                   <span className="text-[9px] uppercase text-slate-500">MMT</span>
                 </span>
                 <input
@@ -360,11 +361,11 @@ function WinningSchedule() {
                   pattern="\d{2}"
                   maxLength={2}
                   placeholder="--"
-                  aria-label={`${hourLabel(hour)} winning number`}
+                  aria-label={`${formatScheduleTime(hour)} winning number`}
                   className="mt-3 w-full rounded-lg bg-slate-900/50 px-3 py-3 text-center text-2xl font-black tracking-widest text-brand-gold ring-1 ring-slate-600 focus:outline-none focus:ring-slate-400"
                 />
                 <p className="mt-2 text-center text-[9px] text-slate-500">
-                  Releases at {hourLabel(hour)}
+                  Releases at {formatScheduleTime(hour)}
                 </p>
               </label>
             ))}
@@ -559,10 +560,4 @@ function todayMMT(): string {
   }).formatToParts(new Date())
   const value = (type: string) => parts.find((part) => part.type === type)?.value ?? ''
   return `${value('year')}-${value('month')}-${value('day')}`
-}
-
-function hourLabel(hour: number): string {
-  if (hour === 12) return '12 PM'
-  if (hour > 12) return `${hour - 12} PM`
-  return `${hour} AM`
 }

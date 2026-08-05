@@ -83,9 +83,23 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   }, [settings])
 
   useEffect(() => {
-    if (ready && settings.appName) {
-      document.title = settings.appName
+    if (!ready || !settings.appName) return
+
+    document.title = settings.appName
+    const description = settings.appSubtitle || `${settings.appName} winning numbers`
+    const imageUrl = settings.pwaIcon512Url || settings.logoUrl
+
+    setMetaTag('name', 'description', description)
+    setMetaTag('property', 'og:title', settings.appName)
+    setMetaTag('property', 'og:description', description)
+    setMetaTag('property', 'og:site_name', settings.appName)
+    if (imageUrl) {
+      setMetaTag('property', 'og:image', imageUrl)
+      setMetaTag('name', 'twitter:image', imageUrl)
     }
+    setMetaTag('name', 'twitter:title', settings.appName)
+    setMetaTag('name', 'twitter:description', description)
+
     void syncPwaManifest(settings)
   }, [settings, ready])
 
@@ -102,4 +116,15 @@ export function useSettings(): SiteSettings {
 
 export function useSettingsContext(): SettingsContextValue {
   return useContext(SettingsContext)
+}
+
+function setMetaTag(attr: 'name' | 'property', key: string, content: string): void {
+  const selector = `meta[${attr}="${key}"]`
+  let element = document.head.querySelector<HTMLMetaElement>(selector)
+  if (!element) {
+    element = document.createElement('meta')
+    element.setAttribute(attr, key)
+    document.head.appendChild(element)
+  }
+  element.content = content
 }

@@ -3,7 +3,7 @@ import type { Hourly2DResult } from '../types/live2d'
 import { mediaUrl } from '../api/client'
 import { useSettings } from '../context/SettingsContext'
 import { useLanguage } from '../context/LanguageContext'
-import { SCHEDULE_HOURS } from '../constants/hourly2d'
+import { SCHEDULE_HOURS, findNextPreviewHour, isScheduleSlotReleased, myanmarNow } from '../constants/hourly2d'
 import { formatHourLabel, formatUpdateStamp } from '../utils/format'
 
 const DEFAULT_EMBLEM = '/buffalo-emblem.png'
@@ -32,9 +32,9 @@ export default function Hourly2DBoard({
   const minuteKey = useMinuteKey()
   const now = myanmarNow()
   const latest = results
-    .filter((result) => date < now.date || (date === now.date && result.hour <= now.hour))
+    .filter((result) => isScheduleSlotReleased(result.hour, now, date))
     .sort((a, b) => b.hour - a.hour)[0]
-  const nextUpcomingHour = date === now.date ? findPreviewHour(now, results) : undefined
+  const nextUpcomingHour = date === now.date ? findNextPreviewHour(now, results) : undefined
   const heroPreviewNumber =
     nextUpcomingHour === undefined ? undefined : previewNumber(date, nextUpcomingHour, minuteKey)
   const heroNumber = heroPreviewNumber ?? latest?.number ?? '--'
@@ -81,7 +81,7 @@ export default function Hourly2DBoard({
       <section className="buffalo-results-grid grid grid-cols-2 gap-2.5 sm:gap-3">
         {SCHEDULE_HOURS.map((hour, index) => {
           const scheduledResult = results.find((item) => item.hour === hour)
-          const isReleased = date < now.date || (date === now.date && hour <= now.hour)
+          const isReleased = isScheduleSlotReleased(hour, now, date)
           const result = isReleased ? scheduledResult : undefined
           const isUpcoming = hour === nextUpcomingHour
           const displayNumber = result?.number ?? (isUpcoming || (isReleased && !scheduledResult) ? '...' : '--')
@@ -199,14 +199,6 @@ function useMinuteKey(): number {
   return minuteKey
 }
 
-function findPreviewHour(now: { date: string; hour: number }, results: Hourly2DResult[]): number | undefined {
-  const passedWithoutResult = SCHEDULE_HOURS.find(
-    (hour) => hour <= now.hour && !results.some((result) => result.hour === hour),
-  )
-  if (passedWithoutResult !== undefined) return passedWithoutResult
-  return SCHEDULE_HOURS.find((hour) => hour > now.hour)
-}
-
 function previewNumber(date: string, hour: number, minuteKey: number): string {
   let seed = 0
   for (const character of `${date}:${hour}`) {
@@ -215,20 +207,4 @@ function previewNumber(date: string, hour: number, minuteKey: number): string {
 
   const value = ((minuteKey * 37 + (seed >>> 0)) % 100 + 100) % 100
   return String(value).padStart(2, '0')
-}
-
-function myanmarNow(): { date: string; hour: number } {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Yangon',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(new Date())
-  const value = (type: string) => parts.find((part) => part.type === type)?.value ?? ''
-  return {
-    date: `${value('year')}-${value('month')}-${value('day')}`,
-    hour: Number(value('hour')),
-  }
 }

@@ -199,7 +199,13 @@ create policy "Public read released hourly_results"
     date < (now() at time zone 'Asia/Yangon')::date
     or (
       date = (now() at time zone 'Asia/Yangon')::date
-      and hour <= extract(hour from now() at time zone 'Asia/Yangon')
+      and (
+        extract(hour from now() at time zone 'Asia/Yangon') > hour
+        or (
+          extract(hour from now() at time zone 'Asia/Yangon') = hour
+          and extract(minute from now() at time zone 'Asia/Yangon') >= 30
+        )
+      )
     )
   );
 create policy "Authenticated read hourly_results"
@@ -209,7 +215,13 @@ create policy "Authenticated read hourly_results"
     or date < (now() at time zone 'Asia/Yangon')::date
     or (
       date = (now() at time zone 'Asia/Yangon')::date
-      and hour <= extract(hour from now() at time zone 'Asia/Yangon')
+      and (
+        extract(hour from now() at time zone 'Asia/Yangon') > hour
+        or (
+          extract(hour from now() at time zone 'Asia/Yangon') = hour
+          and extract(minute from now() at time zone 'Asia/Yangon') >= 30
+        )
+      )
     )
   );
 create policy "Public read holidays"
