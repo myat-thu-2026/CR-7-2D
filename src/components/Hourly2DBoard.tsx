@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react'
 import type { Hourly2DResult } from '../types/live2d'
+import { mediaUrl } from '../api/client'
+import { useSettings } from '../context/SettingsContext'
 import { useLanguage } from '../context/LanguageContext'
 import { SCHEDULE_HOURS } from '../constants/hourly2d'
 import { formatHourLabel, formatUpdateStamp } from '../utils/format'
+
+const DEFAULT_EMBLEM = '/buffalo-emblem.png'
 
 const DIGIT_COLORS = [
   '#7CFC98', // mint green
@@ -23,6 +27,8 @@ export default function Hourly2DBoard({
   showHero?: boolean
 }) {
   const { language, t } = useLanguage()
+  const settings = useSettings()
+  const cardEmblem = mediaUrl(settings.cardEmblemUrl) || DEFAULT_EMBLEM
   const minuteKey = useMinuteKey()
   const now = myanmarNow()
   const latest = results
@@ -73,6 +79,7 @@ export default function Hourly2DBoard({
               key={hour}
               hour={hour}
               number={displayNumber}
+              emblemUrl={cardEmblem}
               colorSeed={index}
               isPreview={isPreview}
               isCurrent={isCurrent}
@@ -89,6 +96,7 @@ export default function Hourly2DBoard({
 function ResultPlaque({
   hour,
   number,
+  emblemUrl,
   colorSeed,
   isPreview,
   isCurrent,
@@ -97,6 +105,7 @@ function ResultPlaque({
 }: {
   hour: number
   number: string
+  emblemUrl: string
   colorSeed: number
   isPreview: boolean
   isCurrent: boolean
@@ -137,7 +146,7 @@ function ResultPlaque({
         <p className="buffalo-plaque-time">{timeLabel}</p>
       </div>
       <span className="buffalo-plaque-emblem pointer-events-none select-none" aria-hidden="true">
-        <img src="/buffalo-emblem.png" alt="" className="buffalo-plaque-emblem-img" />
+        <img src={emblemUrl} alt="" className="buffalo-plaque-emblem-img" />
       </span>
     </article>
   )

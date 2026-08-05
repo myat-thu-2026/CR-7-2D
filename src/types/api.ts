@@ -12,6 +12,7 @@ export interface SiteSettings {
   loadingBannerUrl: string
   backgroundImageUrl: string
   backgroundOverlay: number
+  cardEmblemUrl: string
   contactPhone: string
   contactEmail: string
   contactTelegram: string
@@ -19,4 +20,4 @@ export interface SiteSettings {
   contactViber: string
 }
 
-export type UploadKind = 'logo' | 'loading' | 'background'
+export type UploadKind = 'logo' | 'loading' | 'background' | 'emblem'

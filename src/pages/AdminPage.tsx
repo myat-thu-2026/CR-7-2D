@@ -412,13 +412,21 @@ function ImageFields({ settings, uploading, onUpload, onRemove }: {
 }) {
   return (
     <Panel title="Images" description="Upload JPG, PNG, WebP, or GIF files up to 5MB.">
-      <div className="grid gap-4 md:grid-cols-3">
-        {(['logo', 'loading', 'background'] as UploadKind[]).map((kind) => {
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {(['logo', 'loading', 'background', 'emblem'] as UploadKind[]).map((kind) => {
           const url = settings[imageKey(kind)]
           return (
             <div key={kind} className="overflow-hidden rounded-xl bg-surface-elevated/40 ring-1 ring-slate-700">
               <div className="flex aspect-video items-center justify-center bg-slate-900/50">
-                {url ? <img src={url} alt="" className="h-full w-full object-cover" /> : <span className="text-xs text-slate-500">No image</span>}
+                {url ? (
+                  <img
+                    src={url}
+                    alt=""
+                    className={kind === 'emblem' ? 'h-full w-full object-contain p-4' : 'h-full w-full object-cover'}
+                  />
+                ) : (
+                  <span className="text-xs text-slate-500">No image</span>
+                )}
               </div>
               <div className="space-y-3 p-3">
                 <p className="text-sm font-medium text-slate-200">{imageLabel(kind)}</p>
@@ -528,16 +536,18 @@ function AccessDenied({ error }: { error: string }) {
   )
 }
 
-function imageKey(kind: UploadKind): 'logoUrl' | 'loadingBannerUrl' | 'backgroundImageUrl' {
+function imageKey(kind: UploadKind): 'logoUrl' | 'loadingBannerUrl' | 'backgroundImageUrl' | 'cardEmblemUrl' {
   if (kind === 'logo') return 'logoUrl'
   if (kind === 'loading') return 'loadingBannerUrl'
-  return 'backgroundImageUrl'
+  if (kind === 'background') return 'backgroundImageUrl'
+  return 'cardEmblemUrl'
 }
 
 function imageLabel(kind: UploadKind): string {
   if (kind === 'logo') return 'Site logo'
   if (kind === 'loading') return 'Loading image'
-  return 'Background image'
+  if (kind === 'background') return 'Background image'
+  return 'Result card emblem'
 }
 
 function todayMMT(): string {

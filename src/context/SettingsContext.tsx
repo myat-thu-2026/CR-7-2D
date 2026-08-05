@@ -18,6 +18,7 @@ const DEFAULT: SiteSettings = {
   loadingBannerUrl: '',
   backgroundImageUrl: '/buffalo-bg.png',
   backgroundOverlay: 28,
+  cardEmblemUrl: '/buffalo-emblem.png',
   contactPhone: '',
   contactEmail: '',
   contactTelegram: '',
