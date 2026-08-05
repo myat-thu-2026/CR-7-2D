@@ -169,11 +169,17 @@ body {
 .buffalo-hero-number {
   margin: 0;
   padding-block: 0.35rem;
+  display: flex;
+  justify-content: center;
+  gap: 0.05em;
   font-size: clamp(5rem, 24vw, 7.5rem);
   font-weight: 900;
   line-height: 1;
   letter-spacing: 0.04em;
-  color: var(--color-primary, #fbbf24);
+}
+
+.buffalo-hero-digit {
+  display: inline-block;
   -webkit-text-stroke: 5px #111;
   paint-order: stroke fill;
   text-shadow:
@@ -215,6 +221,15 @@ body {
 
 .buffalo-plaque-preview .buffalo-plaque-face {
   animation: plaque-pulse 1.8s ease-in-out infinite;
+}
+
+.buffalo-plaque-waiting .buffalo-plaque-face {
+  opacity: 0.92;
+}
+
+.buffalo-plaque-dots {
+  color: rgba(20, 12, 0, 0.55);
+  letter-spacing: 0.12em;
 }
 
 .buffalo-plaque-time {

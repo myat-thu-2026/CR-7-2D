@@ -34,7 +34,7 @@ export default function Hourly2DBoard({
   const latest = results
     .filter((result) => date < now.date || (date === now.date && result.hour <= now.hour))
     .sort((a, b) => b.hour - a.hour)[0]
-  const nextUpcomingHour = date === now.date ? SCHEDULE_HOURS.find((hour) => hour > now.hour) : undefined
+  const nextUpcomingHour = date === now.date ? findPreviewHour(now, results) : undefined
   const heroPreviewNumber =
     nextUpcomingHour === undefined ? undefined : previewNumber(date, nextUpcomingHour, minuteKey)
   const heroNumber = heroPreviewNumber ?? latest?.number ?? '--'
@@ -51,7 +51,20 @@ export default function Hourly2DBoard({
               className={`buffalo-hero-number ${heroPreviewNumber ? 'animate-random-update' : 'animate-number-pop'}`}
               aria-label={heroPreviewNumber ? t('upcoming') : t('latestWinner')}
             >
-              {heroNumber}
+              {heroNumber.padStart(2, ' ').slice(-2).split('').map((digit, index) => (
+                <span
+                  key={`${index}-${digit}`}
+                  className="buffalo-hero-digit"
+                  style={{
+                    color:
+                      digit === ' ' || digit === '-'
+                        ? 'rgba(255,255,255,0.35)'
+                        : DIGIT_COLORS[(index + Number(digit || 0)) % DIGIT_COLORS.length],
+                  }}
+                >
+                  {digit === ' ' ? '-' : digit}
+                </span>
+              ))}
             </p>
             <div className="mx-auto mt-3 flex max-w-md items-center justify-center gap-2 rounded-md bg-black/55 px-3 py-1.5 backdrop-blur-sm">
               <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-green shadow-[0_0_10px_rgba(34,197,94,0.55)]">
@@ -70,9 +83,10 @@ export default function Hourly2DBoard({
           const scheduledResult = results.find((item) => item.hour === hour)
           const isReleased = date < now.date || (date === now.date && hour <= now.hour)
           const result = isReleased ? scheduledResult : undefined
-          const isPreview = hour === nextUpcomingHour
-          const displayNumber = result?.number ?? (isPreview ? previewNumber(date, hour, minuteKey) : '--')
+          const isUpcoming = hour === nextUpcomingHour
+          const displayNumber = result?.number ?? (isUpcoming || (isReleased && !scheduledResult) ? '...' : '--')
           const isCurrent = Boolean(result && latest && result.hour === latest.hour && result.number === latest.number)
+          const isWaiting = !result && (isUpcoming || (isReleased && !scheduledResult))
 
           return (
             <ResultPlaque
@@ -81,10 +95,9 @@ export default function Hourly2DBoard({
               number={displayNumber}
               emblemUrl={cardEmblem}
               colorSeed={index}
-              isPreview={isPreview}
+              isWaiting={isWaiting}
               isCurrent={isCurrent}
-              minuteKey={minuteKey}
-              status={result ? t('winner') : isPreview ? t('upcoming') : t('pending')}
+              status={result ? t('winner') : isUpcoming ? t('upcoming') : isReleased ? t('pending') : t('pending')}
             />
           )
         })}
@@ -98,51 +111,51 @@ function ResultPlaque({
   number,
   emblemUrl,
   colorSeed,
-  isPreview,
+  isWaiting,
   isCurrent,
-  minuteKey,
   status,
 }: {
   hour: number
   number: string
   emblemUrl: string
   colorSeed: number
-  isPreview: boolean
+  isWaiting: boolean
   isCurrent: boolean
-  minuteKey: number
   status: string
 }) {
   const { language } = useLanguage()
-  const digits = number.padStart(2, ' ').slice(-2).split('')
   const timeLabel = formatHourLabel(hour, language)
+  const isDots = number === '...'
+  const digits = number.padStart(2, ' ').slice(-2).split('')
 
   return (
     <article
       className={`buffalo-plaque relative overflow-visible ${isCurrent ? 'buffalo-plaque-current' : ''} ${
-        isPreview ? 'buffalo-plaque-preview' : ''
+        isWaiting ? 'buffalo-plaque-waiting' : ''
       }`}
       aria-label={`${timeLabel} ${status} ${number}`}
     >
       <div className="buffalo-plaque-face">
-        <p
-          key={isPreview ? minuteKey : `pub-${number}`}
-          className={`buffalo-plaque-number ${isPreview ? 'animate-random-update' : ''}`}
-        >
-          {digits.map((digit, index) => (
-            <span
-              key={`${index}-${digit}`}
-              className="buffalo-digit"
-              style={{
-                color:
-                  digit === ' ' || digit === '-'
-                    ? 'rgba(0,0,0,0.35)'
-                    : DIGIT_COLORS[(colorSeed * 2 + index + Number(digit || 0)) % DIGIT_COLORS.length],
-              }}
-            >
-              {digit === ' ' ? '-' : digit}
-            </span>
-          ))}
-        </p>
+        {isDots ? (
+          <p className="buffalo-plaque-number buffalo-plaque-dots">...</p>
+        ) : (
+          <p className="buffalo-plaque-number">
+            {digits.map((digit, index) => (
+              <span
+                key={`${index}-${digit}`}
+                className="buffalo-digit"
+                style={{
+                  color:
+                    digit === ' ' || digit === '-'
+                      ? 'rgba(0,0,0,0.35)'
+                      : DIGIT_COLORS[(colorSeed * 2 + index + Number(digit || 0)) % DIGIT_COLORS.length],
+                }}
+              >
+                {digit === ' ' ? '-' : digit}
+              </span>
+            ))}
+          </p>
+        )}
         <p className="buffalo-plaque-time">{timeLabel}</p>
       </div>
       <span className="buffalo-plaque-emblem pointer-events-none select-none" aria-hidden="true">
@@ -184,6 +197,14 @@ function useMinuteKey(): number {
   }, [])
 
   return minuteKey
+}
+
+function findPreviewHour(now: { date: string; hour: number }, results: Hourly2DResult[]): number | undefined {
+  const passedWithoutResult = SCHEDULE_HOURS.find(
+    (hour) => hour <= now.hour && !results.some((result) => result.hour === hour),
+  )
+  if (passedWithoutResult !== undefined) return passedWithoutResult
+  return SCHEDULE_HOURS.find((hour) => hour > now.hour)
 }
 
 function previewNumber(date: string, hour: number, minuteKey: number): string {

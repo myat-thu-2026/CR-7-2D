@@ -83,10 +83,11 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   }, [settings])
 
   useEffect(() => {
-    // Keep browser tab title aligned with admin-configured app name.
-    document.title = settings.appName || 'Buffalo 2D'
+    if (ready && settings.appName) {
+      document.title = settings.appName
+    }
     void syncPwaManifest(settings)
-  }, [settings])
+  }, [settings, ready])
 
   return (
     <SettingsContext.Provider value={{ settings, ready, refreshSettings }}>
