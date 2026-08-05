@@ -33,12 +33,17 @@ function injectShareMeta(html: string, appName: string, description: string, ima
 
 export default async function handler(request: Request): Promise<Response> {
   const settings = await fetchSiteSettings()
-  const siteUrl = getSiteUrl()
+  const siteUrl = getSiteUrl(request)
+  const pageUrl = new URL(request.url)
+  pageUrl.pathname = pageUrl.pathname || '/'
+  pageUrl.search = ''
+  pageUrl.hash = ''
+  const canonicalUrl = pageUrl.toString()
   const description = settings.appSubtitle || `${settings.appName} winning numbers`
   const imageUrl = absoluteAssetUrl(settings.pwaIcon512Url || settings.logoUrl, siteUrl)
 
   const indexResponse = await fetch(new URL('/index.html', request.url))
-  const html = injectShareMeta(await indexResponse.text(), settings.appName, description, imageUrl, siteUrl)
+  const html = injectShareMeta(await indexResponse.text(), settings.appName, description, imageUrl, canonicalUrl)
 
   return new Response(html, {
     headers: {

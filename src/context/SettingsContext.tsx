@@ -93,6 +93,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     setMetaTag('property', 'og:title', settings.appName)
     setMetaTag('property', 'og:description', description)
     setMetaTag('property', 'og:site_name', settings.appName)
+    setMetaTag('property', 'og:url', `${window.location.origin}/`)
     if (imageUrl) {
       setMetaTag('property', 'og:image', imageUrl)
       setMetaTag('name', 'twitter:image', imageUrl)

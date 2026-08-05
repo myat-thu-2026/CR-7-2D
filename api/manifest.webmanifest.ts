@@ -2,9 +2,9 @@ import { absoluteAssetUrl, fetchSiteSettings, getSiteUrl } from './_settings'
 
 export const config = { runtime: 'edge' }
 
-export default async function handler(): Promise<Response> {
+export default async function handler(request: Request): Promise<Response> {
   const settings = await fetchSiteSettings()
-  const siteUrl = getSiteUrl()
+  const siteUrl = getSiteUrl(request)
 
   const manifest = {
     name: settings.appName,

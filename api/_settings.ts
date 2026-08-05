@@ -52,10 +52,19 @@ export async function fetchSiteSettings(): Promise<ShareSettings> {
   }
 }
 
-export function getSiteUrl(): string {
-  const vercelUrl = process.env.VERCEL_URL?.trim()
-  if (vercelUrl) return `https://${vercelUrl}`
-  return process.env.SITE_URL?.trim() || 'https://gold-dragon-2d.vercel.app'
+export function getSiteUrl(request?: Request): string {
+  if (request) {
+    const { origin } = new URL(request.url)
+    if (origin.startsWith('http')) return origin
+  }
+
+  const siteUrl = process.env.SITE_URL?.trim()
+  if (siteUrl) return siteUrl.replace(/\/$/, '')
+
+  const productionUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim()
+  if (productionUrl) return `https://${productionUrl.replace(/^https?:\/\//, '')}`
+
+  return 'https://gold-dragon-2d.vercel.app'
 }
 
 export function absoluteAssetUrl(path: string, siteUrl: string): string {
