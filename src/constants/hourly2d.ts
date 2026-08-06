@@ -1,5 +1,9 @@
 export const SCHEDULE_HOURS = [10, 12, 14, 16, 18, 20] as const
 export const SCHEDULE_MINUTE = 30
+/** Minutes before release when the preview tens digit locks and only ones keep rolling. */
+export const FINAL_PREVIEW_LOCK_MINUTES = 5
+/** Minutes after a slot announces when the hero keeps celebrating the won number. */
+export const WINNER_CELEBRATE_MINUTES = 10
 
 export interface MyanmarClock {
   date: string
@@ -43,6 +47,39 @@ export function findNextPreviewHour(now: MyanmarClock, results: Array<{ hour: nu
   )
   if (passedWithoutResult !== undefined) return passedWithoutResult
   return SCHEDULE_HOURS.find((hour) => !isScheduleSlotReleased(hour, now))
+}
+
+/** True in the final window before a slot releases (e.g. 10:25–10:29 for a 10:30 draw). */
+export function isInFinalPreviewWindow(slotHour: number, now: MyanmarClock): boolean {
+  if (isScheduleSlotReleased(slotHour, now)) return false
+  const lockStartMinute = SCHEDULE_MINUTE - FINAL_PREVIEW_LOCK_MINUTES
+  if (lockStartMinute >= 0) {
+    return now.hour === slotHour && now.minute >= lockStartMinute && now.minute < SCHEDULE_MINUTE
+  }
+  // Fallback if lock crosses the previous hour (not used with SCHEDULE_MINUTE = 30).
+  const prevHour = slotHour === 0 ? 23 : slotHour - 1
+  return (
+    (now.hour === prevHour && now.minute >= 60 + lockStartMinute) ||
+    (now.hour === slotHour && now.minute < SCHEDULE_MINUTE)
+  )
+}
+
+/** True for WINNER_CELEBRATE_MINUTES after a slot announces (e.g. 10:30–10:39 for a 10:30 draw). */
+export function isInWinnerCelebrateWindow(slotHour: number, now: MyanmarClock, date = now.date): boolean {
+  if (date !== now.date) return false
+  if (!isScheduleSlotReleased(slotHour, now, date)) return false
+
+  const celebrateEndMinute = SCHEDULE_MINUTE + WINNER_CELEBRATE_MINUTES
+  if (celebrateEndMinute < 60) {
+    return now.hour === slotHour && now.minute >= SCHEDULE_MINUTE && now.minute < celebrateEndMinute
+  }
+
+  const endHour = slotHour + Math.floor(celebrateEndMinute / 60)
+  const endMinute = celebrateEndMinute % 60
+  if (now.hour === slotHour && now.minute >= SCHEDULE_MINUTE) return true
+  if (now.hour > slotHour && now.hour < endHour) return true
+  if (now.hour === endHour && now.minute < endMinute) return true
+  return false
 }
 
 export function msUntilNextScheduleRelease(from: Date = new Date()): number {
