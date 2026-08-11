@@ -125,6 +125,90 @@ grant execute on function public.is_admin() to authenticated;
 grant execute on function public.has_admin() to anon, authenticated;
 grant execute on function public.claim_first_admin() to authenticated;
 
+-- Hourly release helpers (Asia/Yangon, slots at :30, preview lock 5 minutes earlier).
+create or replace function public.hourly_slot_released(p_date date, p_hour smallint)
+returns boolean
+language sql
+stable
+set search_path = public
+as $$
+  select
+    p_date < (now() at time zone 'Asia/Yangon')::date
+    or (
+      p_date = (now() at time zone 'Asia/Yangon')::date
+      and (
+        extract(hour from now() at time zone 'Asia/Yangon')::int > p_hour
+        or (
+          extract(hour from now() at time zone 'Asia/Yangon')::int = p_hour
+          and extract(minute from now() at time zone 'Asia/Yangon')::int >= 30
+        )
+      )
+    );
+$$;
+
+create or replace function public.hourly_in_final_preview(p_date date, p_hour smallint)
+returns boolean
+language sql
+stable
+set search_path = public
+as $$
+  select
+    not public.hourly_slot_released(p_date, p_hour)
+    and p_date = (now() at time zone 'Asia/Yangon')::date
+    and extract(hour from now() at time zone 'Asia/Yangon')::int = p_hour
+    and extract(minute from now() at time zone 'Asia/Yangon')::int >= 25
+    and extract(minute from now() at time zone 'Asia/Yangon')::int < 30;
+$$;
+
+-- Public fetch: full winners after release; only the tens digit during the final 5-minute preview.
+-- excluded_preview_ones lets the client roll the ones digit without ever matching the stored winner.
+drop function if exists public.get_public_hourly_results(date);
+
+create or replace function public.get_public_hourly_results(p_date date)
+returns table (
+  id bigint,
+  date date,
+  hour smallint,
+  number text,
+  set_index double precision,
+  value double precision,
+  captured_at timestamptz,
+  preview_tens_only boolean,
+  excluded_preview_ones smallint
+)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select
+    hr.id,
+    hr.date,
+    hr.hour,
+    case
+      when public.hourly_slot_released(hr.date, hr.hour) then hr.number
+      when public.hourly_in_final_preview(hr.date, hr.hour) then left(hr.number, 1)
+      else null
+    end as number,
+    hr.set_index,
+    hr.value,
+    hr.captured_at,
+    public.hourly_in_final_preview(hr.date, hr.hour) as preview_tens_only,
+    case
+      when public.hourly_in_final_preview(hr.date, hr.hour) then right(hr.number, 1)::smallint
+      else null
+    end as excluded_preview_ones
+  from public.hourly_results hr
+  where hr.date = p_date
+    and (
+      public.hourly_slot_released(hr.date, hr.hour)
+      or public.hourly_in_final_preview(hr.date, hr.hour)
+    )
+  order by hr.hour asc;
+$$;
+
+grant execute on function public.get_public_hourly_results(date) to anon, authenticated;
+
 create index if not exists results_2d_date_slot_idx on public.results_2d (date desc, slot desc);
 create index if not exists results_3d_date_idx on public.results_3d (date desc);
 create index if not exists hourly_results_date_hour_idx on public.hourly_results (date desc, hour);

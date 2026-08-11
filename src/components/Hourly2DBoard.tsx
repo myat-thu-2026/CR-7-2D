@@ -52,9 +52,23 @@ export default function Hourly2DBoard({
   const showPreview = !celebratingWinner && nextUpcomingHour !== undefined
   const lockFirstDigit =
     showPreview && nextUpcomingHour !== undefined && isInFinalPreviewWindow(nextUpcomingHour, now)
+  const upcomingStored = results.find((item) => item.hour === nextUpcomingHour)
+  const lockedTensDigit =
+    lockFirstDigit && upcomingStored?.previewTensOnly && /^\d/.test(upcomingStored.number)
+      ? Number(upcomingStored.number.charAt(0))
+      : undefined
+  const excludedOnesDigit =
+    lockFirstDigit && lockedTensDigit !== undefined ? upcomingStored?.excludedPreviewOnes : undefined
   const heroPreviewNumber =
     showPreview && nextUpcomingHour !== undefined
-      ? buildPreviewNumber(date, nextUpcomingHour, previewTick, lockFirstDigit)
+      ? buildPreviewNumber(
+          date,
+          nextUpcomingHour,
+          previewTick,
+          lockFirstDigit,
+          lockedTensDigit,
+          excludedOnesDigit,
+        )
       : undefined
   const heroNumber = heroPreviewNumber ?? latest?.number ?? '--'
   const updateStamp = formatUpdateStamp(latest?.capturedAt, language)

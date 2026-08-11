@@ -11,7 +11,24 @@ function rowToHourly(row: Record<string, unknown>): Hourly2DResult {
     setIndex: Number(row.set_index),
     value: Number(row.value),
     capturedAt: String(row.captured_at),
+    previewTensOnly: row.preview_tens_only === undefined ? undefined : Boolean(row.preview_tens_only),
+    excludedPreviewOnes:
+      row.excluded_preview_ones === undefined || row.excluded_preview_ones === null
+        ? undefined
+        : Number(row.excluded_preview_ones),
   }
+}
+
+export async function fetchPublicHourly2D(date: string): Promise<Hourly2DResult[]> {
+  requireSupabaseConfig()
+  const { data, error } = await supabase.rpc('get_public_hourly_results', { p_date: date })
+  if (error) {
+    if (error.code === 'PGRST202' || error.message.includes('get_public_hourly_results')) {
+      throw new Error('Run the latest supabase/schema.sql to enable hourly preview locking.')
+    }
+    throw new Error(error.message)
+  }
+  return (data ?? []).map((row: Record<string, unknown>) => rowToHourly(row))
 }
 
 export async function fetchHourly2D(date: string): Promise<Hourly2DResult[]> {

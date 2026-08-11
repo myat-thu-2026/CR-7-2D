@@ -113,11 +113,31 @@ function previewSeed(date: string, hour: number, place: 'tens' | 'ones'): number
   return seed >>> 0
 }
 
-/** Pseudo-random preview digit — never uses stored winning numbers. */
+/** Pseudo-random preview digit when no admin number is stored yet. */
 export function previewDigit(date: string, hour: number, tick: number, place: 'tens' | 'ones'): number {
   const seed = previewSeed(date, hour, place)
   const mixed = ((tick * 37 + seed) % 100 + 100) % 100
   return place === 'tens' ? Math.floor(mixed / 10) : mixed % 10
+}
+
+const PREVIEW_ONES_POOL = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] as const
+
+/** Roll the ones digit, never returning the stored winner's ones digit during preview lock. */
+export function previewOnesDigit(
+  date: string,
+  hour: number,
+  tick: number,
+  excludedOnes?: number,
+): number {
+  const digit = previewDigit(date, hour, tick, 'ones')
+  if (excludedOnes === undefined || excludedOnes < 0 || excludedOnes > 9 || digit !== excludedOnes) {
+    return digit
+  }
+
+  const pool = PREVIEW_ONES_POOL.filter((value) => value !== excludedOnes)
+  const seed = previewSeed(date, hour, 'ones')
+  const index = ((tick * 37 + seed) % pool.length + pool.length) % pool.length
+  return pool[index] ?? 0
 }
 
 export function lockBoundaryPreviewTick(date: string, hour: number): number {
@@ -126,18 +146,47 @@ export function lockBoundaryPreviewTick(date: string, hour: number): number {
   return Math.floor(ms / PREVIEW_TICK_MS)
 }
 
-/** Build the hero preview number from preview-only digits, optionally locking tens. */
+/** Build the hero preview number; lock tens to the stored winner's first digit when available. */
 export function buildPreviewNumber(
   date: string,
   hour: number,
   tick: number,
   lockFirstDigit: boolean,
+  lockedTensDigit?: number,
+  excludedOnes?: number,
 ): string {
-  const tens = lockFirstDigit
-    ? previewDigit(date, hour, lockBoundaryPreviewTick(date, hour), 'tens')
-    : previewDigit(date, hour, tick, 'tens')
-  const ones = previewDigit(date, hour, tick, 'ones')
+  const tens =
+    lockFirstDigit && lockedTensDigit !== undefined
+      ? lockedTensDigit
+      : lockFirstDigit
+        ? previewDigit(date, hour, lockBoundaryPreviewTick(date, hour), 'tens')
+        : previewDigit(date, hour, tick, 'tens')
+  const ones =
+    lockFirstDigit && lockedTensDigit !== undefined
+      ? previewOnesDigit(date, hour, tick, excludedOnes)
+      : previewDigit(date, hour, tick, 'ones')
   return `${tens}${ones}`
+}
+
+/** Ms until the next preview-lock (e.g. 8:25) or release (e.g. 8:30) boundary. */
+export function msUntilNextScheduleBoundary(from: Date = new Date()): number {
+  const now = myanmarNow(from)
+  const nowMs = from.getTime()
+
+  for (const hour of SCHEDULE_HOURS) {
+    if (!isScheduleSlotReleased(hour, now)) {
+      const lockMinute = SCHEDULE_MINUTE - FINAL_PREVIEW_LOCK_MINUTES
+      const lockMs = yangonTimestamp(now.date, hour, lockMinute)
+      const releaseMs = yangonTimestamp(now.date, hour, SCHEDULE_MINUTE)
+      if (nowMs < lockMs) return Math.max(250, lockMs - nowMs)
+      if (nowMs < releaseMs) return Math.max(250, releaseMs - nowMs)
+      break
+    }
+  }
+
+  const nextDate = addDaysMMT(now.date, 1)
+  const lockMinute = SCHEDULE_MINUTE - FINAL_PREVIEW_LOCK_MINUTES
+  return Math.max(250, yangonTimestamp(nextDate, SCHEDULE_HOURS[0], lockMinute) - nowMs)
 }
 
 function yangonTimestamp(date: string, hour: number, minute: number): number {

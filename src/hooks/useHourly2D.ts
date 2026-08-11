@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { fetchHourly2D } from '../api/hourly2d'
-import { msUntilNextScheduleRelease } from '../constants/hourly2d'
+import { fetchPublicHourly2D } from '../api/hourly2d'
+import { msUntilNextScheduleBoundary } from '../constants/hourly2d'
 import { supabase } from '../lib/supabase'
 import type { Hourly2DResult } from '../types/live2d'
 
@@ -11,7 +11,7 @@ export function useHourly2D(date: string | undefined) {
   const refresh = useCallback(async () => {
     if (!date) return
     try {
-      setResults(await fetchHourly2D(date))
+      setResults(await fetchPublicHourly2D(date))
       setError(null)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not load hourly results')
@@ -26,7 +26,7 @@ export function useHourly2D(date: string | undefined) {
     let boundaryRetry = 0
 
     const scheduleReleaseBoundary = () => {
-      const delayMs = msUntilNextScheduleRelease()
+      const delayMs = msUntilNextScheduleBoundary()
 
       boundaryTimer = window.setTimeout(() => {
         void refresh()
