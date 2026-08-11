@@ -95,6 +95,51 @@ export function msUntilNextScheduleRelease(from: Date = new Date()): number {
   return Math.max(250, yangonTimestamp(nextDate, SCHEDULE_HOURS[0], SCHEDULE_MINUTE) - from.getTime())
 }
 
+/** Drop unreleased winners so preview UI never sees admin-entered numbers early. */
+export function filterReleasedHourlyResults<T extends { hour: number; date: string }>(
+  results: T[],
+  now: MyanmarClock = myanmarNow(),
+): T[] {
+  return results.filter((result) => isScheduleSlotReleased(result.hour, now, result.date))
+}
+
+const PREVIEW_TICK_MS = 15_000
+
+function previewSeed(date: string, hour: number, place: 'tens' | 'ones'): number {
+  let seed = 0
+  for (const character of `${date}:${hour}:preview-${place}`) {
+    seed = Math.imul(seed ^ character.charCodeAt(0), 0x45d9f3b)
+  }
+  return seed >>> 0
+}
+
+/** Pseudo-random preview digit — never uses stored winning numbers. */
+export function previewDigit(date: string, hour: number, tick: number, place: 'tens' | 'ones'): number {
+  const seed = previewSeed(date, hour, place)
+  const mixed = ((tick * 37 + seed) % 100 + 100) % 100
+  return place === 'tens' ? Math.floor(mixed / 10) : mixed % 10
+}
+
+export function lockBoundaryPreviewTick(date: string, hour: number): number {
+  const lockMinute = SCHEDULE_MINUTE - FINAL_PREVIEW_LOCK_MINUTES
+  const ms = yangonTimestamp(date, hour, Math.max(0, lockMinute))
+  return Math.floor(ms / PREVIEW_TICK_MS)
+}
+
+/** Build the hero preview number from preview-only digits, optionally locking tens. */
+export function buildPreviewNumber(
+  date: string,
+  hour: number,
+  tick: number,
+  lockFirstDigit: boolean,
+): string {
+  const tens = lockFirstDigit
+    ? previewDigit(date, hour, lockBoundaryPreviewTick(date, hour), 'tens')
+    : previewDigit(date, hour, tick, 'tens')
+  const ones = previewDigit(date, hour, tick, 'ones')
+  return `${tens}${ones}`
+}
+
 function yangonTimestamp(date: string, hour: number, minute: number): number {
   return new Date(
     `${date}T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00+06:30`,

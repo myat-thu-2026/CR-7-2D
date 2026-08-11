@@ -4,14 +4,14 @@ import { mediaUrl } from '../api/client'
 import { useSettings } from '../context/SettingsContext'
 import { useLanguage } from '../context/LanguageContext'
 import {
-  FINAL_PREVIEW_LOCK_MINUTES,
-  SCHEDULE_HOURS,
-  SCHEDULE_MINUTE,
+  buildPreviewNumber,
+  filterReleasedHourlyResults,
   findNextPreviewHour,
   isInFinalPreviewWindow,
   isInWinnerCelebrateWindow,
   isScheduleSlotReleased,
   myanmarNow,
+  SCHEDULE_HOURS,
 } from '../constants/hourly2d'
 import { formatHourLabel, formatUpdateStamp } from '../utils/format'
 
@@ -40,10 +40,9 @@ export default function Hourly2DBoard({
   const cardEmblem = mediaUrl(settings.cardEmblemUrl) || DEFAULT_EMBLEM
   const previewTick = usePreviewTick()
   const now = myanmarNow()
-  const latest = results
-    .filter((result) => isScheduleSlotReleased(result.hour, now, date))
-    .sort((a, b) => b.hour - a.hour)[0]
-  const nextUpcomingHour = date === now.date ? findNextPreviewHour(now, results) : undefined
+  const releasedResults = filterReleasedHourlyResults(results, now)
+  const latest = releasedResults.sort((a, b) => b.hour - a.hour)[0]
+  const nextUpcomingHour = date === now.date ? findNextPreviewHour(now, releasedResults) : undefined
   const celebratingWinner = Boolean(
     latest &&
       /^\d{2}$/.test(latest.number) &&
@@ -55,7 +54,7 @@ export default function Hourly2DBoard({
     showPreview && nextUpcomingHour !== undefined && isInFinalPreviewWindow(nextUpcomingHour, now)
   const heroPreviewNumber =
     showPreview && nextUpcomingHour !== undefined
-      ? previewNumber(date, nextUpcomingHour, previewTick, lockFirstDigit)
+      ? buildPreviewNumber(date, nextUpcomingHour, previewTick, lockFirstDigit)
       : undefined
   const heroNumber = heroPreviewNumber ?? latest?.number ?? '--'
   const updateStamp = formatUpdateStamp(latest?.capturedAt, language)
@@ -108,7 +107,7 @@ export default function Hourly2DBoard({
 
       <section className="buffalo-results-grid grid grid-cols-2 gap-2.5 sm:gap-3">
         {SCHEDULE_HOURS.map((hour, index) => {
-          const scheduledResult = results.find((item) => item.hour === hour)
+          const scheduledResult = releasedResults.find((item) => item.hour === hour)
           const isReleased = isScheduleSlotReleased(hour, now, date)
           // Once released with a stored winner, that plaque is permanently locked.
           const wonNumber =
@@ -244,39 +243,4 @@ function usePreviewTick(): number {
   }, [])
 
   return tick
-}
-
-function previewSeed(date: string, hour: number): number {
-  let seed = 0
-  for (const character of `${date}:${hour}`) {
-    seed = Math.imul(seed ^ character.charCodeAt(0), 0x45d9f3b)
-  }
-  return seed >>> 0
-}
-
-function previewValue(date: string, hour: number, tick: number): number {
-  const seed = previewSeed(date, hour)
-  return ((tick * 37 + seed) % 100 + 100) % 100
-}
-
-/** Tick at the moment the tens digit freezes (e.g. 10:25:00 for a 10:30 draw). */
-function lockBoundaryTick(date: string, hour: number): number {
-  const lockMinute = SCHEDULE_MINUTE - FINAL_PREVIEW_LOCK_MINUTES
-  const ms = new Date(
-    `${date}T${String(hour).padStart(2, '0')}:${String(Math.max(0, lockMinute)).padStart(2, '0')}:00+06:30`,
-  ).getTime()
-  return Math.floor(ms / PREVIEW_TICK_MS)
-}
-
-function previewNumber(date: string, hour: number, tick: number, lockFirstDigit: boolean): string {
-  const rolling = previewValue(date, hour, tick)
-
-  if (!lockFirstDigit) {
-    return String(rolling).padStart(2, '0')
-  }
-
-  // Final 5 minutes: freeze tens from the lock-boundary value; keep ones rolling.
-  const lockedTens = Math.floor(previewValue(date, hour, lockBoundaryTick(date, hour)) / 10)
-  const ones = rolling % 10
-  return `${lockedTens}${ones}`
 }
